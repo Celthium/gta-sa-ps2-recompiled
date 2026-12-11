@@ -117,6 +117,12 @@ In the two-player mode player 2's weapon icon, ammo and health / armour bars sta
 
 The pause menu, loading screens and other pictures without 3D are shown at 4:3 inside the window; the game's own menu switches at once (after three frames of it), so the black box with a line of text the game draws for a frame or two while a teleport or a door loads the scene stays at the game's shape instead of snapping to 4:3 and back (`PS2X_HW_MENU_FRAMES=1`: the switch at the first menu frame, as before).
 
+`Hide the edge line` (Display > Window, `display.edge_fix`, env `SA_EDGE_FIX=0|1`, default **On**): the renderer moves every
+draw half a PS2 pixel to match the PS2's pixel centres, so draws that start at the screen's top or left edge leave the
+first pixels there unpainted, which showed a thin line of stale colours along the top and the left edge (in the game and
+around the 4:3 pause menu). The window shows the next PS2 pixel's colour there instead; the picture is not moved or
+scaled. Not applied to a picture from an upscaler (DLSS, FSR ...) **[to check]**.
+
 Above 1x (`Resolution`) the screen effects that copy the picture (the colour grade, the copy into the shown buffer) cover the whole picture up to its top and left edges; before, every copy left the first pixels of the top row and the left column unwritten, which showed as a thin grey or flickering line along the top and the left edge (`PS2X_HW_RT_SNAP=0`: as before).
 
 ## Motion blur (Graphics > Quality)

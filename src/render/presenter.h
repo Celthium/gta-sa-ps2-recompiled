@@ -114,5 +114,7 @@ namespace present
     // Display aspect of the game picture (docs/SETTINGS_MENU_WIDESCREEN.md): 4:3 as on a PS2's TV, or the widescreen
     // ratio. displayAspect(false) is for frames without 3D (loading screens, menus): always 4:3. Any thread.
     void setDisplayAspect(float aspect);
+    // [sa] EDGEFIX (display.edge_fix): the top row's and left column's first GS pixel show the next one's (presenter.cpp)
+    void setEdgeFix(bool on);
     float displayAspect(bool showing3d);
 }

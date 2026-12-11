@@ -632,6 +632,10 @@ namespace
         displayScreen.toggle("display.hud_show", "Show HUD",
                              "Off hides the HUD, for screenshots and video.",
                              1, "SA_HUD_SHOW", [](int v) { gtasa::hud::setShow(v != 0); });
+        displayScreen.toggle("display.edge_fix", "Hide the edge line",
+                             "Hides the thin line of other colours along the top and left edges of the picture. Off shows "
+                             "the picture's first pixels as they are drawn.",
+                             1, "SA_EDGE_FIX", [](int v) { present::setEdgeFix(v != 0); });
 
         // [sa] HUD layout (game/sa_hudplace.h): on a phone the touch stick sits where the PS2 draws the radar (bottom left); the
         // Mobile layout (Auto's choice there) moves it to the top right with the clock / weapon / bars / money / stars beside it,

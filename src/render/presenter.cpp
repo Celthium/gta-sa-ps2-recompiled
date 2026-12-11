@@ -32,7 +32,7 @@ namespace present
         {
             float rect[4];  // NDC left, top, right, bottom
             float uvMax[2];
-            float pad[2];
+            float uvMin[2]; // [sa] EDGEFIX (setEdgeFix)
         };
 
         std::unique_ptr<rhi::Device> g_device;
@@ -70,6 +70,11 @@ namespace present
         }
 
         std::atomic<float> g_displayAspect{4.0f / 3.0f};
+        // [sa] EDGEFIX (display.edge_fix, SA_EDGE_FIX): the GS pixel-centre offset (gsPixelCentreOffset, +0.5 GS pixel) moves
+        // every draw's edge at GS x / y 0 half a GS pixel into the picture, so the first target pixels of the top row and the
+        // left column keep what an earlier frame or pass left there: a thin line of other colours along the top and left
+        // edges (the pause menu's black box, the scene). The window shows the first whole GS pixel's texels there instead.
+        std::atomic<bool> g_edgeFix{true};
         int g_backendSetting = -1; // rhi::Backend; -1: the default
         int g_frameGenSetting = 0; // [sa] P3: setDlssFrameGen (0 off, 2..4)
         uint32_t g_reflexLimitUs = 0; // [sa] P3: setReflexFrameLimitUs, given to the device when it is made
@@ -151,9 +156,14 @@ namespace present
             auto ndcX = [&](float px) { return px / targetWidth * 2.0f - 1.0f; };
             auto ndcY = [&](float py) { return 1.0f - py / targetHeight * 2.0f; };
             const rhi::TextureDesc &td = picture.texture->desc();
+            // [sa] EDGEFIX: the texels of the GS pixel 0 (srcHeight / 448 per GS pixel; at 1x two of them: the band measured
+            // there is two GS pixels wide) show the next texel
+            const float edge = g_edgeFix.load(std::memory_order_relaxed)
+                                   ? std::max(2.0f, std::ceil(static_cast<float>(srcHeight) / 448.0f - 0.01f)) + 0.5f
+                                   : 0.0f;
             const Params params{{ndcX(x0), ndcY(y0), ndcX(x0 + w), ndcY(y0 + h)},
                                 {static_cast<float>(srcWidth) / td.width, static_cast<float>(srcHeight) / td.height},
-                                {0.0f, 0.0f}};
+                                {edge / td.width, edge / td.height}};
             g_device->updateBuffer(*g_params, &params, sizeof(params));
             g_device->setPipeline(*g_pipeline);
             g_device->setConstants(0, *g_params);
@@ -494,6 +504,7 @@ namespace present
     }
 
     void setDisplayAspect(float aspect) { g_displayAspect.store(aspect, std::memory_order_relaxed); }
+    void setEdgeFix(bool on) { g_edgeFix.store(on, std::memory_order_relaxed); }
 
     float displayAspect(bool showing3d) { return showing3d ? g_displayAspect.load(std::memory_order_relaxed) : 4.0f / 3.0f; }
 

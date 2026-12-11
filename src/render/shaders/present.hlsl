@@ -3,7 +3,7 @@ cbuffer Params : register(b0)
 {
     float4 rect;  // NDC: left, top, right, bottom
     float2 uvMax; // the used part of the texture
-    float2 pad;
+    float2 uvMin; // [sa] EDGEFIX: the texels before it (top / left) show the texel at it; 0: none
 };
 
 struct VSOut
@@ -26,5 +26,5 @@ SamplerState pictureSampler : register(s0);
 
 float4 ps_main(VSOut i) : SV_Target
 {
-    return picture.Sample(pictureSampler, i.uv);
+    return picture.Sample(pictureSampler, max(i.uv, uvMin));
 }

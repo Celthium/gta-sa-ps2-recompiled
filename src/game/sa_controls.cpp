@@ -1532,10 +1532,15 @@ namespace gtasa::controls
         // on foot: A sprint, B action (L1: answer the phone ...), X jump, Y enter, LB / RB previous / next weapon, LT aim, RT fire
         constexpr PadRoutes kModernFoot = {P_CROSS, P_L1, P_SQUARE, P_TRIANGLE, P_SELECT, P_START, P_L3, P_R3, P_L2, P_R2,
                                            P_UP, P_DOWN, P_LEFT, P_RIGHT, P_R1, P_CIRCLE};
-        // car, bike, boat: A handbrake, B fire, X look behind (L2 + R2), Y exit, LB drive-by aim (L1: the free drive-by with the
-        // right stick), RB handbrake, LT brake / reverse, RT accelerate; LS horn, RS vehicle mission
-        constexpr PadRoutes kModernVehicle = {P_R1, P_CIRCLE, P_L2 | P_R2, P_TRIANGLE, P_SELECT, P_START, P_L3, P_R3, P_L1, P_R1,
+        // car, bike, boat (Modern, as the Xbox game and GInput): LB / RB look left / right (L2 / R2; with B the PS2's sideways
+        // drive-by), RS look behind (L2 + R2: the camera in front of the vehicle, as GTA V's), A handbrake, B fire, X vehicle
+        // mission (R3), Y exit, LT brake / reverse, RT accelerate, LS horn
+        constexpr PadRoutes kModernVehicle = {P_R1, P_CIRCLE, P_R3, P_TRIANGLE, P_SELECT, P_START, P_L3, P_L2 | P_R2, P_L2, P_R2,
                                               P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
+        // the same with the shoulders of GTA V (Modern, drive-by on LB, controls.pad_layout 2): LB drive-by aim (L1: the free
+        // drive-by with the right stick), RB handbrake; no look left / right
+        constexpr PadRoutes kModernVehicleDriveBy = {P_R1, P_CIRCLE, P_R3, P_TRIANGLE, P_SELECT, P_START, P_L3, P_L2 | P_R2, P_L1,
+                                                     P_R1, P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
         // helicopter, plane: A / X the PS2's R1 / L1, LB / RB rudder (L2 / R2), LT brake / descend, RT thrust / ascend
         constexpr PadRoutes kModernAir = {P_R1, P_CIRCLE, P_L1, P_TRIANGLE, P_SELECT, P_START, P_L3, P_R3, P_L2, P_R2,
                                           P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
@@ -1559,11 +1564,11 @@ namespace gtasa::controls
             case Context::OnFoot: return &kModernFoot;
             case Context::Aircraft: return &kModernAir;
             case Context::Menu: return mapScreenUp() ? nullptr : &kModernMenu;
-            default: return &kModernVehicle;
+            default: return settings::value("controls.pad_layout") == 2 ? &kModernVehicleDriveBy : &kModernVehicle;
             }
         }
 
-        bool modernLayoutOn() { return settings::value("controls.pad_layout") == 1; } // SA_PAD_LAYOUT: the setting's env
+        bool modernLayoutOn() { return settings::value("controls.pad_layout") >= 1; } // SA_PAD_LAYOUT: the setting's env
 
         // the real pad's buttons through PADMAP, as PS2 positions (active high)
         uint16_t realPadBits()
@@ -2032,8 +2037,10 @@ namespace gtasa::controls
         // [sa] MODERNPAD: the pad's layout by context (applyModernPad)
         Rows{page, "Gamepad"}.choice(
             "controls.pad_layout", "Pad layout",
-            "Modern: LT aims and RT fires on foot, RT accelerates and LT brakes in vehicles. Classic is the PS2 layout.",
-            {{"Classic (PS2)", 0}, {"Modern", 1}}, 0, "SA_PAD_LAYOUT");
+            "Modern: LT aims and RT fires on foot; in vehicles RT accelerates, LT brakes, LB / RB look left / right and the right "
+            "stick's click looks behind. Drive-by on LB: LB aims the drive-by and RB is the handbrake instead. Classic is the "
+            "PS2 layout.",
+            {{"Classic (PS2)", 0}, {"Modern", 1}, {"Modern, drive-by on LB", 2}}, 0, "SA_PAD_LAYOUT");
 
         // [sa] PADMAP: one row per PS2 button: which button of your pad presses it (Default: the pad as it is)
         {

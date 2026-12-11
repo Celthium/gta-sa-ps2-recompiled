@@ -8,7 +8,8 @@ Starts the game hidden (own control port, a copy of the data dir), plugs in the 
 context holds one place of the pad at a time (`pad2 hold`, `pad2 trig`) and reads the PS2 report the game read (`pad`):
 
   on foot : LT -> R1 (aim), RT -> Circle (fire), B -> L1, LB / RB -> L2 / R2, A -> Cross
-  car     : RT -> Cross (accelerate), LT -> Square (brake), RB / A -> R1 (handbrake), X -> L2 + R2 (look behind), LB -> L1
+  car     : RT -> Cross (accelerate), LT -> Square (brake), LB / RB -> L2 / R2 (look left / right), RS -> L2 + R2 (look
+            behind), A -> R1 (handbrake), X -> R3 (vehicle mission); layout 2 (drive-by on LB): LB -> L1, RB -> R1
   classic : controls.pad_layout 0: RT -> R2, LT -> L2 (the pad as it is)
   menu    : B -> Triangle (back)
 
@@ -28,7 +29,7 @@ import gamectl  # noqa: E402
 SELECT, L3, R3, START, UP, RIGHT, DOWN, LEFT = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80
 L2, R2, L1, R1, TRIANGLE, CIRCLE, CROSS, SQUARE = 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000
 # pad2 hold: platform::GamepadButton bits
-P_A, P_B, P_X, P_Y, P_LB, P_RB = 0x1, 0x2, 0x4, 0x8, 0x100, 0x200
+P_A, P_B, P_X, P_Y, P_RS, P_LB, P_RB = 0x1, 0x2, 0x4, 0x8, 0x80, 0x100, 0x200
 
 
 def main():
@@ -175,12 +176,21 @@ def main():
         check(ctx == "car", "in a car (%s)" % ctx)
         expect("car RT -> Cross", p, CROSS, R2)
         expect("car LT -> Square", held("LT", lt=1.0)[1], SQUARE, L2)
-        expect("car RB -> R1", held("RB", P_RB)[1], R1, R2)
-        expect("car A -> R1", held("A", P_A)[1], R1, CROSS)
-        expect("car X -> L2 + R2", held("X", P_X)[1], L2 | R2, SQUARE)
-        expect("car LB -> L1", held("LB", P_LB)[1], L1, L2)
+        expect("car LB -> L2 (look left)", held("LB", P_LB)[1], L2, L1)
+        expect("car RB -> R2 (look right)", held("RB", P_RB)[1], R2, R1)
+        expect("car RS -> L2 + R2 (look behind)", held("RS", P_RS)[1], L2 | R2, R3)
+        expect("car A -> R1 (handbrake)", held("A", P_A)[1], R1, CROSS)
+        expect("car X -> R3 (vehicle mission)", held("X", P_X)[1], R3, SQUARE)
         txt = c("glyphs text xbox Press ~x~ to accelerate, ~q~ to brake")
         check("(RT)" in txt and "(LT)" in txt, "car prompts: %s" % txt)
+        txt = c("glyphs text xbox ~m~ ~v~ look, ~c~ mission")
+        check("(LB)" in txt and "(RB)" in txt and "(X)" in txt, "car look prompts: %s" % txt)
+        c("setting controls.pad_layout 2")  # Modern, drive-by on LB
+        time.sleep(0.5)
+        expect("drive-by layout: car LB -> L1 (drive-by aim)", held("LB", P_LB)[1], L1, L2)
+        expect("drive-by layout: car RB -> R1 (handbrake)", held("RB", P_RB)[1], R1, R2)
+        expect("drive-by layout: car RS -> L2 + R2", held("RS", P_RS)[1], L2 | R2, R3)
+        expect("drive-by layout: car RT -> Cross", held("RT", rt=1.0)[1], CROSS, R2)
 
         c("setting controls.pad_layout 0")
         c("setting controls.prompts 0")
