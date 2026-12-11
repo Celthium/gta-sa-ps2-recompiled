@@ -3,6 +3,7 @@
 #include "game/sa_addr.h" // TheCamera / Players[1] addresses
 #include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 #include "util/str.h" // splitParts
+#include "util/clock.h" // nowNs
 #include "game/sa_skysprites.h"
 #include "game/sa_hudplace.h" // [sa] MINIMAP: where a moved radar and the top-right block go
 #include "platform/touch/touch.h" // the touch controls' boxes (the moved HUD keeps clear of them)
@@ -36,6 +37,7 @@ namespace gtasa::hud
             ElCrosshair = 1u << 7, // the aiming marker
             ElOther = 1u << 8,     // 2D of unknown kind (only the whole-HUD hide takes it)
             ElFull = 1u << 9,      // full-width: fades, letterbox bars (never hidden, never moved)
+            ElStats = 1u << 10,    // [sa] STATSBOX: CJ's stats box (L1 held on foot), drawn in the radar's place
             ElAll = 0xFFFFu,
         };
         struct Name
@@ -45,7 +47,7 @@ namespace gtasa::hud
         };
         constexpr Name kNames[] = {{"radar", ElRadar},   {"weapon", ElWeapon}, {"health", ElHealth}, {"money", ElMoney},
                                    {"wanted", ElWanted}, {"clock", ElClock},   {"text", ElText},     {"crosshair", ElCrosshair},
-                                   {"all", ElAll}};
+                                   {"stats", ElStats},   {"all", ElAll}};
 
         std::atomic<int> g_layout{0};
         std::atomic<bool> g_show{true};
@@ -85,6 +87,7 @@ namespace gtasa::hud
             switch (el)
             {
             case ElRadar: return hudplace::Radar;
+            case ElStats: return hudplace::Radar; // [sa] STATSBOX: the radar's place (never drawn with the radar)
             case ElWeapon: return hudplace::Weapon;
             case ElHealth: return hudplace::Bars;
             case ElClock: return hudplace::Clock;
@@ -157,6 +160,43 @@ namespace gtasa::hud
             return ped != 0;
         }
 
+        // [sa] STATSBOX: the frame draws CJ's stats box instead of the radar (sa_addr.h kHudDrawingVitalStats). Read on the
+        // renderer's thread: at worst a frame late as the box opens or closes
+        const bool g_statsBox = sa_env::defaultOn("SA_HUD_STATS");
+        bool vitalStats()
+        {
+            const uint8_t *ram = gtasa::trainer::guestRam();
+            return g_statsBox && ram && ram[::gtasa::addr::kHudDrawingVitalStats] != 0;
+        }
+
+        // [sa] AIMMARK: where the lock-on marker was drawn lately (noteAimMarker, from the game thread; the renderer draws a
+        // frame or two later): a draw inside one of these is the marker, never a radar or top-right block piece
+        constexpr uint32_t kMarks = 8;
+        struct Mark
+        {
+            std::atomic<float> cx{0.0f}, cy{0.0f}, half{0.0f};
+            std::atomic<int64_t> ns{0};
+        };
+        Mark g_marks[kMarks];
+        std::atomic<uint32_t> g_markNext{0};
+        bool aimMarker(float x0, float y0, float x1, float y1)
+        {
+            if (x1 - x0 > 160.0f || y1 - y0 > 160.0f)
+                return false;
+            const int64_t now = sa_clock::nowNs();
+            for (const Mark &m : g_marks)
+            {
+                const int64_t t = m.ns.load(std::memory_order_acquire);
+                if (t == 0 || now - t > 150000000)
+                    continue;
+                const float cx = m.cx.load(std::memory_order_relaxed), cy = m.cy.load(std::memory_order_relaxed);
+                const float h = m.half.load(std::memory_order_relaxed) + 8.0f;
+                if (x0 >= cx - h && x1 <= cx + h && y0 >= cy - h && y1 <= cy + h)
+                    return true;
+            }
+            return false;
+        }
+
         const char *elemName(uint32_t e)
         {
             for (const Name &n : kNames)
@@ -177,6 +217,17 @@ namespace gtasa::hud
                 return ElFull;
             }
             const bool text = i.program == 0xcb88u;
+            // [sa] STATSBOX: the stats box (CHud::DrawVitalStats, 0x2ABB00: window 40..210 x 298..426 in 640x448, its title above,
+            // labels at x 50, bars at x 130..200, the day line to y ~435) had no element: its window, labels and bar frames were
+            // squeezed to the middle while the bars' fills (inside the radar's rectangle) went to the left edge with the radar,
+            // so it looked cut and stayed in the middle. Now all of it takes the radar's anchor and place. SA_HUD_STATS=0: as before
+            if (i.ztst == 1u && x0 >= 30.0f && x1 <= 218.0f && y0 >= 270.0f && y1 <= 446.0f && vitalStats())
+            {
+                anchor = GSHwAnchorLeft | GSHwAnchorBottom | GSHwAnchorPartRadar;
+                return ElStats;
+            }
+            if (!text && i.ztst == 1u && aimMarker(x0, y0, x1, y1))
+                return ElCrosshair; // [sa] AIMMARK: anchor none (the renderer squeezes it about the middle; the hook placed it for that)
             const bool coop = g_coop.load(std::memory_order_relaxed);
             const bool inRadar = x0 >= 20.0f && x1 <= 192.0f && y0 >= 328.0f && y1 <= 434.0f;
             if (!text && i.ztst == 2u) // depth-tested sprites are coronas, except the radar's map tile (against its mask)
@@ -387,6 +438,19 @@ namespace gtasa::hud
     {
         g_sx = across;
         g_sy = down;
+    }
+    void squeeze(float &across, float &down)
+    {
+        across = g_sx.load(std::memory_order_relaxed);
+        down = g_sy.load(std::memory_order_relaxed);
+    }
+    void noteAimMarker(float cx, float cy, float half)
+    {
+        const uint32_t i = g_markNext.fetch_add(1, std::memory_order_relaxed) % kMarks;
+        g_marks[i].cx.store(cx, std::memory_order_relaxed);
+        g_marks[i].cy.store(cy, std::memory_order_relaxed);
+        g_marks[i].half.store(half, std::memory_order_relaxed);
+        g_marks[i].ns.store(sa_clock::nowNs(), std::memory_order_release);
     }
 
     void frame()

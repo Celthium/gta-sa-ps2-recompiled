@@ -537,6 +537,13 @@ namespace gtasa::addr::worldrender
         // CameraSize's callers that pass CDraw's FOV and aspect (return addresses): DoRWStuffStartOfFrame and its variants.
         // guestfn: inside fn_00245F00 (+0xA0) and fn_00246610 (+0x29C / +0x31C / +0x41C)
         constexpr uint32_t kRaFrameStart[4] = {0x00245FA0u, 0x002468ACu, 0x0024692Cu, 0x00246A2Cu};
+        // [sa] AIMMARK: CSprite::CalcScreenCoors(in, out, w, h, ...) (a1 = out x / y / z in 640x448 units, a2 / a3 = the size
+        // per unit). guestfn: function start
+        constexpr uint32_t kFnCalcScreenCoors = 0x0011D0E0u;
+        // CWeaponEffects::Render (the lock-on marker, gCrossHair[2] at 0x688250), its body: the return addresses of its three
+        // CalcScreenCoors calls (0x13F910, 0x13FDF4, 0x140EA0) are inside. guestfn: fn_0013F780
+        constexpr uint32_t kWeaponEffectsRender = 0x0013F780u, kWeaponEffectsRenderEnd = 0x001410B0u;
+        constexpr uint32_t kCrossHairs = 0x00688250u, kCrossHairStride = 0x2Cu; // +0 active (byte), +0x18 size (float)
     }
     namespace skysprites // was in sa_skysprites.cpp
     {
@@ -605,6 +612,9 @@ namespace gtasa::addr
     // guestfn: .data / .bss; VERIFIED sa_cleo_memshim.cpp; named kPlayer2Ped in sa_coop / sa_cleo_memshim.
     constexpr uint32_t kPlayer2Ped = 0x0070978Cu;
     static_assert(kPlayer2Ped == kPlayersPed + 0x1BCu, "Players[1] follows Players[0]");
+    // [sa] STATSBOX: CHud's bDrawingVitalStats (byte, $gp + 0xB54): set by the HUD draw (0x2AFFA0, at 0x2B0138) while L1 is held
+    // on foot; the frame then draws CHud::DrawVitalStats (0x2ABB00, the stats box) instead of the radar (0x2AC760)
+    constexpr uint32_t kHudDrawingVitalStats = kGp + 0xB54u;
     // TheCamera.m_nActiveCam (u8, +0x59): which of the three CCam is active. guestfn: CONFIRMED SA_CAMERA_AIM_ADDRESSES.md:18.
     constexpr uint32_t kCamActiveIndex = kTheCamera + 0x59u; // 0x006FE589
     // TheCamera.Cams[0].Mode (int16; the three CCam at +0x174, 0x238 apart, Mode at +0xC). guestfn 0x6FE6B0: named

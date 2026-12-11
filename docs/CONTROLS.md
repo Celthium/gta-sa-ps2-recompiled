@@ -13,7 +13,7 @@ old fixed mapping (see the end).
 |---|---|---|---|
 | W / S | move forward / back (left stick) | accelerate / brake, then reverse (Cross / Square; bike: pedal; heli: ascend / descend) | up / down |
 | A / D | move left / right | steer (left stick X) | left / right |
-| Shift | sprint (Cross); also skips cutscenes | nothing | select (Cross) |
+| Shift | sprint (Cross); also skips cutscenes (Space and Enter too: `SA_CUTSCENE_SPACE=0` turns that off) | nothing | select (Cross) |
 | Space | jump / climb (Square) | handbrake (R1) | select (Cross) |
 | F | enter a vehicle, use (Triangle) | get out (Triangle) | back (Triangle) |
 | Mouse | camera (direct yaw / pitch) | camera: third-person view turns with the mouse (yaw and pitch), holds 2 s, then re-centres behind the vehicle; other views / turret: right stick | - |
@@ -26,7 +26,8 @@ old fixed mapping (see the end).
 | B, middle mouse | look behind (R3) | look behind (L2 + R2) | - |
 | H | - | horn (L3) | - |
 | 2 | - | vehicle mission (R3): start / stop taxi, vigilante (police car), paramedic, firefighter and the other vehicle missions | - |
-| X | L1 ("fire when targeting"; also needed for cheat codes) | - | - |
+| X | L1 ("fire when targeting"; held: CJ's stats; also needed for cheat codes) | - | - |
+| Tab | held: CJ's stats (L1, as on PC) | - | - |
 | V | camera mode (Select) | camera mode (Select) | Select |
 | Arrow keys | D-pad (gang commands, yes / no) | D-pad (radio up / down); aircraft: arrows pitch (left stick Y) | up / down / left / right |
 | Enter | - | - | select (Cross); on the map screen: legend |
@@ -102,7 +103,21 @@ middle of a fight too. While the game holds a lock the mouse / camera drag does 
 does not on the console); let go of the aim button, or lose the target, and looking around works again. With no target in
 range the aim is free: the mouse or the drag looks around as before. The touch controls' camera drag counts as touch input, so
 on a phone or tablet Auto is On. The setting applies to the keyboard / mouse aim button; a pad's or the touch controls' R1
-always uses the game's lock-on. `SA_FREEAIM` (above) still wins when set. In a
+always uses the game's lock-on. `SA_FREEAIM` (above) still wins when set.
+
+**Switching targets with the right stick** (Modern pad layout, as with GInput): while the aim is locked on (LT held), a
+flick of the right stick to the left or right takes the previous or next target (the PS2 does that on L2 / R2, which LB /
+RB still do); the stick goes back to the middle before the next flick counts. Pushed up or down it drops to free aim as on
+the PS2. `SA_STICK_TARGET=0`: the PS2 behaviour (any push drops to free aim). The hidden-run command `ctx` shows the lock
+target and the number of flicks; `pad2 rstick RX RY` moves the test pad's right stick.
+
+**The lock-on marker in a wide picture**: the marker around the target is 2D the HUD keeps at its 4:3 shape, and that
+squeeze pulled it toward the middle of the picture (at 21:9 it sat about halfway between the target and the middle, its
+ring too wide). Its place is now pushed out by the squeeze for the marker only (a hook on `CSprite::CalcScreenCoors`
+called from `CWeaponEffects::Render`), so it sits on the target with its 4:3 shape. `SA_AIM_MARKER_FIX=0` / command
+`aimmarker 0|1`: as before.
+
+In a
 vehicle (car, bike, boat, helicopter, plane) the mouse turns the third-person camera directly in both axes (0.0025 rad
 per count at sensitivity 5; pitch from straight down to low behind the vehicle, the game's own limits). The view stays
 where the mouse leaves it for 2 s after the mouse stops (`SA_CAR_RECENTER_MS`, control command `carcam <ms>`; 0 = it
@@ -349,8 +364,8 @@ A = Cross, B = Circle, X = Square, Y = Triangle).
 | D-pad, View, Menu | as the PS2 pad | as the PS2 pad (radio) | as the PS2 pad |
 
 In vehicles LB / RB look left / right as on the Xbox game (and with GInput); LB + RB together look behind too. *Modern,
-drive-by on LB* (`controls.pad_layout` 2) gives vehicles GTA V's shoulders instead: LB is the drive-by aim (L1: the free
-drive-by, aimed with the right stick) and RB the handbrake (R1); there is then no look left / right. Everything else is as
+drive-by on LB* (`controls.pad_layout` 2) gives vehicles GTA V's drive-by instead: LB is the drive-by aim (L1: the free
+drive-by, aimed with the right stick) and RB fires (Circle, as B); A stays the handbrake; there is then no look left / right. Everything else is as
 *Modern*.
 
 In the pause menu the pad stays as it is, and B goes back like Y (on the map screen B stays the marker). The F2 and F5 menus

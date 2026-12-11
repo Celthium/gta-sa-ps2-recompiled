@@ -121,7 +121,16 @@ The pause menu, loading screens and other pictures without 3D are shown at 4:3 i
 draw half a PS2 pixel to match the PS2's pixel centres, so draws that start at the screen's top or left edge leave the
 first pixels there unpainted, which showed a thin line of stale colours along the top and the left edge (in the game and
 around the 4:3 pause menu). The window shows the next PS2 pixel's colour there instead; the picture is not moved or
-scaled. Not applied to a picture from an upscaler (DLSS, FSR ...) **[to check]**.
+scaled. Each axis counts its own texels per PS2 pixel (a wide picture is wider per PS2 pixel across than down: 5.4 texels at
+3440 wide against 3.2 at 1440 high), so the left edge of a 21:9 picture is covered too. Not applied to a picture from an
+upscaler (DLSS, FSR ...) **[to check]**.
+
+In a wide picture the frame is drawn at a scale that is not a whole number across (21:9 at 2x: 640 PS2 pixels over 2293),
+and the screen effects that read the picture back (the colour grade, the speed blur, the heat haze, the glow) took for the
+first PS2 pixel the column the half-pixel offset leaves unpainted, then spread it into a band along the left edge. They
+now read the first painted pixel of each PS2 pixel (the same one as before at whole scales), and a read past the picture's
+right edge takes its last pixel instead of whatever the GPU returns (Vulkan runs without robust image access). This is
+the first suspect for a coloured rectangle on the left while driving fast (the speed blur) **[to check]**.
 
 Above 1x (`Resolution`) the screen effects that copy the picture (the colour grade, the copy into the shown buffer) cover the whole picture up to its top and left edges; before, every copy left the first pixels of the top row and the left column unwritten, which showed as a thin grey or flickering line along the top and the left edge (`PS2X_HW_RT_SNAP=0`: as before).
 

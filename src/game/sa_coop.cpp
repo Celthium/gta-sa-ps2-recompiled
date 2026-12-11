@@ -545,13 +545,18 @@ namespace gtasa::coop
                 std::sscanf(rest, "%f %f", &axes[platform::AXIS_LEFT_X], &axes[platform::AXIS_LEFT_Y]);
                 platform::setTestGamepad(true, name, buttons, axes);
             }
+            else if (!std::strcmp(verb, "rstick")) // [sa] LOCKFLICK: the right stick (tools/modernpad_check.py)
+            {
+                std::sscanf(rest, "%f %f", &axes[platform::AXIS_RIGHT_X], &axes[platform::AXIS_RIGHT_Y]);
+                platform::setTestGamepad(true, name, buttons, axes);
+            }
             else if (!std::strcmp(verb, "trig")) // [sa] MODERNPAD: the triggers 0..1 (tools/modernpad_check.py)
             {
                 std::sscanf(rest, "%f %f", &axes[platform::AXIS_LEFT_TRIGGER], &axes[platform::AXIS_RIGHT_TRIGGER]);
                 platform::setTestGamepad(true, name, buttons, axes);
             }
             else
-                return reply("error usage: pad2 on [NAME] | off | hold HEXBUTTONS | stick LX LY | trig LT RT");
+                return reply("error usage: pad2 on [NAME] | off | hold HEXBUTTONS | stick LX LY | rstick RX RY | trig LT RT");
             reply("ok");
         });
     }

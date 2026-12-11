@@ -34,6 +34,10 @@ namespace gtasa::hud
     void setCornerEdges(bool on);
     // The HUD squeeze across and down (main.cpp applyAspect, as given to gsHwSetHudSqueeze / gsHwSetHudSqueezeVertical).
     void setSqueeze(float across, float down);
+    void squeeze(float &across, float &down); // [sa] AIMMARK: the values setSqueeze last got
+    // [sa] AIMMARK: the lock-on marker drawn this frame around (cx, cy) +/- half (640x448 units, as the game draws it): its
+    // draws stay ordinary 2D squeezed about the middle (never a radar / top-right block piece). Game thread.
+    void noteAimMarker(float cx, float cy, float half);
     // Main thread, every host frame: Auto's choice and the placement (recomputed only when the screen or the controls change).
     void frame();
     // [sa] Lua HUD drawing (sa_lua_hud.cpp) follows the same layout and hide switch. Any thread.

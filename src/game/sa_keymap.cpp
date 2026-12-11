@@ -117,6 +117,7 @@ namespace gtasa::keymap
         fixed(in, platform::KEY_ENTER, Owner::Game, "Select in menus (Alt + Enter: full screen)");
         fixed(in, platform::KEY_BACKSPACE, Owner::Game, "Back in menus");
         fixed(in, platform::KEY_LEFT_CONTROL, Owner::Game, "Fire / attack (the same as the Fire key)");
+        fixed(in, platform::KEY_TAB, Owner::Game, "On foot, held: CJ's stats (L1)");
         fixed(in, platform::KEY_I, Owner::Game, "Camera as a stick (up)");
         fixed(in, platform::KEY_J, Owner::Game, "Camera as a stick (left)");
         fixed(in, platform::KEY_K, Owner::Game, "Camera as a stick (down)");

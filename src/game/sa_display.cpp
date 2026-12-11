@@ -20,6 +20,9 @@
 // SA_HORPLUS=0 / `horplus 0`: the game's view as before (stretched).
 #include "game/sa_display.h"
 #include "game/sa_addr.h" // [sa] game addresses (cleanup F1: the named constants of this file)
+#include "game/sa_guest.h" // inRam
+#include "game/sa_hook.h" // callGuest
+#include "game/sa_hud.h" // [sa] AIMMARK: the HUD squeeze, the marker's place for the classifier
 #include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
 #include "render/presenter.h"
@@ -43,7 +46,9 @@ namespace gtasa::display
         using namespace ::gtasa::addr::worldrender::display;
         using ::gtasa::addr::kDrawAspect; // CDraw's aspect ($gp + 0xFC)
 
-        PS2Runtime::RecompiledFunction g_origAspect = nullptr, g_origSize = nullptr, g_origDerived = nullptr;
+        PS2Runtime::RecompiledFunction g_origAspect = nullptr, g_origSize = nullptr, g_origDerived = nullptr, g_origScreen = nullptr;
+        std::atomic<bool> g_markFix{true};      // [sa] AIMMARK: SA_AIM_MARKER_FIX=0 / `aimmarker 0`: as before
+        std::atomic<uint32_t> g_markCalls{0};
         std::atomic<bool> g_on{true};
         std::atomic<float> g_sx{1.0f}, g_sy{1.0f}; // the scale the last CameraSize got
         std::atomic<uint32_t> g_sizeCalls{0}, g_menuWide{0}, g_derivedCalls{0};
@@ -98,6 +103,41 @@ namespace gtasa::display
             g_origSize(rdram, ctx, runtime);
         }
 
+        // [sa] AIMMARK: the lock-on marker (CWeaponEffects::Render) is 2D the host squeezes toward the picture's middle (the HUD's
+        // 4:3 shape), but its place comes from CSprite::CalcScreenCoors, already right in the wide view: it landed between the
+        // target and the middle (at 21:9 about 57 % of the way out). For the marker's calls only, the place is pushed out by
+        // 1 / squeeze, so the squeeze brings its middle back onto the target and gives its shape the 4:3 proportions.
+        PS2_GUEST_CC void calcScreenCoors(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t ra = GPR_U32(ctx, 31);
+            if (!g_markFix.load(std::memory_order_relaxed) || ra < kWeaponEffectsRender || ra >= kWeaponEffectsRenderEnd)
+                return g_origScreen(rdram, ctx, runtime);
+            const uint32_t out = GPR_U32(ctx, 5), pw = GPR_U32(ctx, 6);
+            if (!sa_hook::callGuest(g_origScreen, kFnCalcScreenCoors, ra, rdram, ctx, runtime))
+                return; // cut by a checkpoint: the scheduler finishes it (this frame's marker as before)
+            float sx = 1.0f, sy = 1.0f;
+            gtasa::hud::squeeze(sx, sy);
+            if (GPR_U32(ctx, 2) == 0u || !sa_guest::inRam(out, 8u) || !sa_guest::inRam(pw, 4u))
+                return;
+            float x = rdf(rdram, out), y = rdf(rdram, out + 4u);
+            if (!std::isfinite(x) || !std::isfinite(y))
+                return;
+            if (sx > 0.05f && sx < 0.999f)
+                x = 320.0f + (x - 320.0f) / sx;
+            if (sy > 0.05f && sy < 0.999f)
+                y = 224.0f + (y - 224.0f) / sy;
+            wrf(rdram, out, x);
+            wrf(rdram, out + 4u, y);
+            // the marker's extent for the classifier: the larger entry's size at this depth, with room for its ring
+            float size = 0.0f;
+            for (uint32_t i = 0; i < 2; ++i)
+                size = std::max(size, rdf(rdram, kCrossHairs + kCrossHairStride * i + 0x18u));
+            const float w = rdf(rdram, pw);
+            const float half = std::isfinite(size * w) ? std::clamp(2.0f * size * w, 24.0f, 120.0f) : 48.0f;
+            gtasa::hud::noteAimMarker(x, y, half);
+            g_markCalls.fetch_add(1, std::memory_order_relaxed);
+        }
+
         PS2_GUEST_CC void derivedValues(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const float w = widening();
@@ -123,6 +163,10 @@ namespace gtasa::display
     {
         if (sa_env::off("SA_HORPLUS"))
             g_on = false;
+        if (sa_env::off("SA_AIM_MARKER_FIX"))
+            g_markFix = false;
+        if (!sa_hook::replace(runtime, kFnCalcScreenCoors, &calcScreenCoors, g_origScreen, "display"))
+            g_markFix = false;
         g_origAspect = runtime.lookupFunction(kFnCalcAspect);
         g_origSize = runtime.lookupFunction(kFnCameraSize);
         g_origDerived = runtime.lookupFunction(kFnDerived);
@@ -135,6 +179,11 @@ namespace gtasa::display
         }
         std::fprintf(stderr, "[display] 3D view follows the display aspect (Hor+ / Vert+): %s\n",
                      ok ? (g_on ? "on" : "off (SA_HORPLUS=0)") : "not hooked");
+        ps2control::addCommand("aimmarker", [](const std::string &args, ps2control::Reply reply) {
+            if (!args.empty() && (args[0] == '0' || args[0] == '1') && g_origScreen)
+                g_markFix = args[0] == '1';
+            reply("ok aimmarker=" + std::to_string(g_markFix ? 1 : 0) + " calls=" + std::to_string(g_markCalls.load()));
+        });
         ps2control::addCommand("horplus", [](const std::string &args, ps2control::Reply reply) {
             if (!args.empty() && (args[0] == '0' || args[0] == '1'))
                 g_on = args[0] == '1';

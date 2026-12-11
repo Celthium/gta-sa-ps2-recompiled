@@ -378,7 +378,18 @@ float4 fetchTexel(int2 t)
     t.y = wrapc(t.y, texSizeWrap.y, texSizeWrap.w, region.z, region.w);
     int2 at = t;
     if (atstArefAfailRt.w == 1)
-        at = int2((float2(t) + rtOrigin.xy + 0.5) * rtScale2());
+    {
+        // [sa] RTEDGE: the first target pixel whose centre is not before the texel's centre. The old floor() read the pixel
+        // before it at non-integer scales with frac(0.5 * scale) > 0.5 (a wide picture: 640 GS pixels over 2293 at 21:9 2x):
+        // for texel 0 that is the column the half-pixel offset leaves unpainted, and every effect pass spread it into a
+        // band along the left edge. The same pixel as before at whole scales.
+        at = int2(ceil((float2(t) + rtOrigin.xy + 0.5) * rtScale2() - 0.5));
+        // past the target's edge (a texel up to the GS texture's 1024 at a wider scale): its last pixel, not an undefined
+        // load (Vulkan runs without robust image access)
+        uint dw, dh;
+        tex.GetDimensions(dw, dh);
+        at = clamp(at, int2(0, 0), int2(dw, dh) - 1);
+    }
     return tex.Load(int3(at, 0)) * 255.0;
 }
 
@@ -396,7 +407,9 @@ float4 fetchRtFull(int2 c)
     // the target pixels of texel w (non-integer scales: the native frame)
     const int2 lo = int2(ceil((float2(w) + rtOrigin.xy) * s - 0.5));
     const int2 hi = int2(ceil((float2(w) + rtOrigin.xy + 1.0) * s - 0.5)) - 1;
-    const int2 at = clamp(c, lo, max(lo, hi));
+    uint dw, dh;
+    tex.GetDimensions(dw, dh); // [sa] RTEDGE: never past the target (see fetchTexel)
+    const int2 at = clamp(clamp(c, lo, max(lo, hi)), int2(0, 0), int2(dw, dh) - 1);
     return tex.Load(int3(at, 0)) * 255.0;
 }
 

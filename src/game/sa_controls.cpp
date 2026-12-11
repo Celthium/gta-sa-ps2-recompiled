@@ -211,7 +211,7 @@ namespace gtasa::controls
             {"back", "Movement", "Back / brake", "On foot: move back. In a vehicle: brake, then reverse (Square; helicopter descend).", platform::KEY_S},
             {"left", "Movement", "Left / steer left", "On foot: move left. In a vehicle: steer left.", platform::KEY_A},
             {"right", "Movement", "Right / steer right", "On foot: move right. In a vehicle: steer right.", platform::KEY_D},
-            {"sprint", "Movement", "Sprint", "On foot: sprint (Cross). Also skips cutscenes. Does nothing in a vehicle.", platform::KEY_LEFT_SHIFT},
+            {"sprint", "Movement", "Sprint", "On foot: sprint (Cross). Also skips cutscenes (Space and Enter do too). Does nothing in a vehicle.", platform::KEY_LEFT_SHIFT},
             {"jump", "Movement", "Jump", "On foot: jump (Square), climb.", platform::KEY_SPACE},
             {"crouch", "Movement", "Crouch", "On foot: crouch (left stick click, L3).", platform::KEY_C},
             {"use", "Actions", "Enter / exit vehicle", "Triangle: get into a vehicle nearby, get out, and the other \"use item\" prompts.", platform::KEY_F},
@@ -1537,10 +1537,10 @@ namespace gtasa::controls
         // mission (R3), Y exit, LT brake / reverse, RT accelerate, LS horn
         constexpr PadRoutes kModernVehicle = {P_R1, P_CIRCLE, P_R3, P_TRIANGLE, P_SELECT, P_START, P_L3, P_L2 | P_R2, P_L2, P_R2,
                                               P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
-        // the same with the shoulders of GTA V (Modern, drive-by on LB, controls.pad_layout 2): LB drive-by aim (L1: the free
-        // drive-by with the right stick), RB handbrake; no look left / right
+        // the same with GTA V's drive-by (Modern, drive-by on LB, controls.pad_layout 2): LB drive-by aim (L1: the free
+        // drive-by with the right stick), RB fire (Circle, as B); A stays the handbrake; no look left / right
         constexpr PadRoutes kModernVehicleDriveBy = {P_R1, P_CIRCLE, P_R3, P_TRIANGLE, P_SELECT, P_START, P_L3, P_L2 | P_R2, P_L1,
-                                                     P_R1, P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
+                                                     P_CIRCLE, P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
         // helicopter, plane: A / X the PS2's R1 / L1, LB / RB rudder (L2 / R2), LT brake / descend, RT thrust / ascend
         constexpr PadRoutes kModernAir = {P_R1, P_CIRCLE, P_L1, P_TRIANGLE, P_SELECT, P_START, P_L3, P_R3, P_L2, P_R2,
                                           P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
@@ -1583,6 +1583,53 @@ namespace gtasa::controls
                     bits |= kPadMap[i].mask;
             }
             return bits;
+        }
+
+        // [sa] LOCKFLICK (Modern layout, as GInput): while the aim is locked on (the game's lock-on, LT held = R1), a flick of the
+        // right stick to the left / right takes the previous / next target. The PS2 game drops the lock to free aim when the
+        // right stick passes 100 / 128 (0x464F98 in the player's weapon task) and takes the next target on L2 / R2 just pressed
+        // (FindNextLockOn, 0x4651A8: L2 = left, R2 = right). So a sideways flick becomes one L2 / R2 press of two game frames
+        // and the stick stays at rest for the game; pushed up or down rather than sideways it still drops to free aim as on
+        // the PS2. Armed again once the stick is back near the middle. SA_STICK_TARGET=0: the PS2's behaviour.
+        struct LockFlick
+        {
+            bool armed = true;
+            uint16_t pulse = 0;
+            uint32_t frame0 = 0;
+        } g_lockFlick;
+        std::atomic<uint32_t> g_lockFlicks{0}; // `ctx` diagnostics
+        void lockFlick(uint16_t &btns, float &rx, float &ry, Context ctx, bool blocked)
+        {
+            static const bool on = sa_env::defaultOn("SA_STICK_TARGET");
+            LockFlick &f = g_lockFlick;
+            uint32_t frame = 0;
+            rd32(addr::kFrameCounter, frame);
+            if (f.pulse != 0)
+            {
+                btns &= static_cast<uint16_t>(~f.pulse);
+                if (frame - f.frame0 >= 2u)
+                    f.pulse = 0;
+            }
+            const bool padIn = (ps2control::physicalInputOn() || platform::testGamepadOn()) && platform::gamepadConnected();
+            if (!on || !modernLayoutOn() || !padIn || ctx != Context::OnFoot || blocked || (btns & PAD_R1) != 0 || lockNow() == 0)
+            {
+                f.armed = true;
+                return;
+            }
+            const float ax = std::fabs(rx);
+            if (ax < std::fabs(ry)) // up / down: the PS2's free aim
+                return;
+            if (ax < 0.35f)
+                f.armed = true;
+            else if (f.armed && ax > 0.6f && f.pulse == 0)
+            {
+                f.pulse = rx < 0.0f ? PAD_L2 : PAD_R2;
+                f.frame0 = frame;
+                f.armed = false;
+                btns &= static_cast<uint16_t>(~f.pulse);
+                g_lockFlicks.fetch_add(1, std::memory_order_relaxed);
+            }
+            rx = ry = 0.0f; // under the game's free-aim test
         }
 
         // the report rebuilt: the touch controls' pad as it is, the real pad through the context's routes (btns: active low)
@@ -1759,7 +1806,7 @@ namespace gtasa::controls
                 press(a[A_USE], PAD_TRIANGLE);
                 press(a[A_FIRE] || ctrl, PAD_CIRCLE);
                 press(aimEff, PAD_R1);
-                press(a[A_L1], PAD_L1);
+                press(a[A_L1] || (key(platform::KEY_TAB) && !altHeld), PAD_L1); // [sa] Tab: CJ's stats while held (L1), as on PC
                 press(a[A_LOOKL] || wheelUp, PAD_L2);
                 press(a[A_LOOKR] || wheelDown, PAD_R2);
                 press(a[A_CROUCH], PAD_L3);
@@ -1914,6 +1961,7 @@ namespace gtasa::controls
                 clearLockOn();
             rx = axis(rx, lookIJKL[0], lookIJKL[1]);
             ry = axis(ry, lookIJKL[2], lookIJKL[3]);
+            lockFlick(btns, rx, ry, ctx, blocked); // [sa] LOCKFLICK: a sideways flick while locked = the next target
 
             if (gtasa::tuning::inputActive()) // [sa] tuning garage: the right stick / L2 / R2 turn and zoom the orbit camera, the game gets an idle pad
             {
@@ -1936,6 +1984,17 @@ namespace gtasa::controls
                 lx = ly = rx = ry = 0.0f;
             }
             btns &= static_cast<uint16_t>(~g_forceBtns.load(std::memory_order_relaxed));
+            // [sa] CUTSKIP: while the game has taken the controls (a cutscene, a scripted scene) Space and Enter press Cross,
+            // the game's skip button, as Space / Enter skip on PC (Space is the jump, which does nothing then).
+            // SA_CUTSCENE_SPACE=0: only the sprint key (Cross) skips
+            static const bool cutSkip = sa_env::defaultOn("SA_CUTSCENE_SPACE");
+            if (cutSkip && ctx != Context::Menu && !blocked && g_ram && (key(platform::KEY_SPACE) || (enter && !altHeld)))
+            {
+                uint16_t taken = 0;
+                std::memcpy(&taken, g_ram + kPad0DisableControls, 2);
+                if (taken != 0)
+                    btns &= static_cast<uint16_t>(~PAD_CROSS);
+            }
             // [sa] the boot movies: the player skips on Cross only (the logos too: the first press ends them and the
             // intro starts); Start and Enter press Cross for it
             if (gtasa::bootMovieActive())
@@ -2038,7 +2097,7 @@ namespace gtasa::controls
         Rows{page, "Gamepad"}.choice(
             "controls.pad_layout", "Pad layout",
             "Modern: LT aims and RT fires on foot; in vehicles RT accelerates, LT brakes, LB / RB look left / right and the right "
-            "stick's click looks behind. Drive-by on LB: LB aims the drive-by and RB is the handbrake instead. Classic is the "
+            "stick's click looks behind. Drive-by on LB: LB aims the drive-by and RB fires instead. Classic is the "
             "PS2 layout.",
             {{"Classic (PS2)", 0}, {"Modern", 1}, {"Modern, drive-by on LB", 2}}, 0, "SA_PAD_LAYOUT");
 
@@ -2154,9 +2213,9 @@ namespace gtasa::controls
             rd32(kPlayersPed, ped);
             if (inRam(ped, 0x600))
                 rd32(ped + kPedVehicle, veh);
-            char buf[96];
-            std::snprintf(buf, sizeof(buf), "ok %s %08x %08x menu=%u", contextName(readContext()), ped, veh,
-                          g_ram ? static_cast<unsigned>(g_ram[kMenuActive]) : 0u);
+            char buf[128];
+            std::snprintf(buf, sizeof(buf), "ok %s %08x %08x menu=%u lock=%08x flicks=%u", contextName(readContext()), ped, veh,
+                          g_ram ? static_cast<unsigned>(g_ram[kMenuActive]) : 0u, lockNow(), g_lockFlicks.load());
             reply(buf);
         });
         // pad -> ok <context> <buttons hex, active low> <lx> <ly> <rx> <ry in percent>: the last report the game read

@@ -156,14 +156,15 @@ namespace present
             auto ndcX = [&](float px) { return px / targetWidth * 2.0f - 1.0f; };
             auto ndcY = [&](float py) { return 1.0f - py / targetHeight * 2.0f; };
             const rhi::TextureDesc &td = picture.texture->desc();
-            // [sa] EDGEFIX: the texels of the GS pixel 0 (srcHeight / 448 per GS pixel; at 1x two of them: the band measured
-            // there is two GS pixels wide) show the next texel
-            const float edge = g_edgeFix.load(std::memory_order_relaxed)
-                                   ? std::max(2.0f, std::ceil(static_cast<float>(srcHeight) / 448.0f - 0.01f)) + 0.5f
-                                   : 0.0f;
+            // [sa] EDGEFIX: the texels of the GS pixel 0 show the next texel, per axis: srcWidth / 640 and srcHeight / 448
+            // texels per GS pixel (a wide picture is wider per GS pixel: 5.4 texels at 3440 wide against 3.2 down at 1440;
+            // at 1x two texels: the band measured there is two GS pixels wide)
+            const bool fix = g_edgeFix.load(std::memory_order_relaxed);
+            auto edgeFor = [fix](float texelsPerGs) { return fix ? std::max(2.0f, std::ceil(texelsPerGs - 0.01f)) + 0.5f : 0.0f; };
+            const float edgeX = edgeFor(static_cast<float>(srcWidth) / 640.0f), edgeY = edgeFor(static_cast<float>(srcHeight) / 448.0f);
             const Params params{{ndcX(x0), ndcY(y0), ndcX(x0 + w), ndcY(y0 + h)},
                                 {static_cast<float>(srcWidth) / td.width, static_cast<float>(srcHeight) / td.height},
-                                {edge / td.width, edge / td.height}};
+                                {edgeX / td.width, edgeY / td.height}};
             g_device->updateBuffer(*g_params, &params, sizeof(params));
             g_device->setPipeline(*g_pipeline);
             g_device->setConstants(0, *g_params);

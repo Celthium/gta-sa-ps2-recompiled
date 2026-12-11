@@ -9,7 +9,7 @@ context holds one place of the pad at a time (`pad2 hold`, `pad2 trig`) and read
 
   on foot : LT -> R1 (aim), RT -> Circle (fire), B -> L1, LB / RB -> L2 / R2, A -> Cross
   car     : RT -> Cross (accelerate), LT -> Square (brake), LB / RB -> L2 / R2 (look left / right), RS -> L2 + R2 (look
-            behind), A -> R1 (handbrake), X -> R3 (vehicle mission); layout 2 (drive-by on LB): LB -> L1, RB -> R1
+            behind), A -> R1 (handbrake), X -> R3 (vehicle mission); layout 2 (drive-by on LB): LB -> L1, RB -> Circle
   classic : controls.pad_layout 0: RT -> R2, LT -> L2 (the pad as it is)
   menu    : B -> Triangle (back)
 
@@ -188,7 +188,7 @@ def main():
         c("setting controls.pad_layout 2")  # Modern, drive-by on LB
         time.sleep(0.5)
         expect("drive-by layout: car LB -> L1 (drive-by aim)", held("LB", P_LB)[1], L1, L2)
-        expect("drive-by layout: car RB -> R1 (handbrake)", held("RB", P_RB)[1], R1, R2)
+        expect("drive-by layout: car RB -> Circle (fire)", held("RB", P_RB)[1], CIRCLE, R1)
         expect("drive-by layout: car RS -> L2 + R2", held("RS", P_RS)[1], L2 | R2, R3)
         expect("drive-by layout: car RT -> Cross", held("RT", rt=1.0)[1], CROSS, R2)
 
