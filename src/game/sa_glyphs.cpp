@@ -205,6 +205,21 @@ namespace gtasa::glyphs
 
         bool isDpad(Button b) { return b == Button::Up || b == Button::Down || b == Button::Left || b == Button::Right; }
 
+        // [sa] MODERNPAD: the PS2 pad report's bit of each Button (Button order), and the game token letter of each
+        constexpr uint16_t kButtonMask[16] = {0x4000u, 0x2000u, 0x8000u, 0x1000u, 0x0010u, 0x0040u, 0x0080u, 0x0020u,
+                                              0x0400u, 0x0100u, 0x0002u, 0x0800u, 0x0200u, 0x0004u, 0x0008u, 0x0001u};
+        constexpr char kButtonToken[16] = {'x', 'o', 'q', 't', 'u', 'd', '<', '>', 'k', 'm', 'a', 'j', 'v', 'c', 0, 0};
+
+        // The pad place that presses the game's `b` (the modern pad layout routes the real pad by context): false when none.
+        bool padPlace(Button b, Button &out)
+        {
+            const uint16_t src = controls::padSourceFor(kButtonMask[static_cast<int>(b)]);
+            for (int i = 0; i < 16; ++i)
+                if (kButtonMask[i] == src)
+                    return out = static_cast<Button>(i), true;
+            return false;
+        }
+
         // The keyboard's words for the sticks: the movement keys, the mouse.
         std::string moveKeys()
         {
@@ -264,7 +279,7 @@ namespace gtasa::glyphs
             if (!g_on.load(std::memory_order_relaxed))
                 return;
             const Device d = active();
-            if (d == Device::PlayStation || d == Device::Touch)
+            if ((d == Device::PlayStation && !controls::modernPadLayout()) || d == Device::Touch) // [sa] MODERNPAD: PS2 symbols moved
                 return;
             const uint32_t ptr = GPR_U32(ctx, reg) & 0x1FFFFFFFu;
             if (ptr == 0u || ptr >= PS2_RAM_SIZE)
@@ -351,7 +366,9 @@ namespace gtasa::glyphs
 
     std::string rewrite(const std::string &text, Device d)
     {
-        if (d == Device::PlayStation || d == Device::Touch) // the touch controls show the PS2 symbols: the game's own tokens
+        // [sa] MODERNPAD: with the modern pad layout a pad's prompt names the place that presses the button now
+        const bool routed = d != Device::Keyboard && d != Device::Touch && controls::modernPadLayout();
+        if ((d == Device::PlayStation && !routed) || d == Device::Touch) // the touch controls show the PS2 symbols: the game's own tokens
             return text;
         std::string out;
         out.reserve(text.size() + 32);
@@ -359,8 +376,19 @@ namespace gtasa::glyphs
         {
             Button b;
             if (text[i] == '~' && i + 2 < text.size() && text[i + 2] == '~' && tokenButton(text[i + 1], b) &&
-                !isDpad(b)) // the D-pad's arrows: right for a gamepad, and the arrow keys are the D-pad on the keyboard
+                !isDpad(b) && (!routed || padPlace(b, b))) // the D-pad's arrows: right for a gamepad, and the arrow keys are the D-pad on the keyboard
             {
+                if (d == Device::PlayStation) // the game's own symbol of the place that presses it
+                {
+                    if (const char t = kButtonToken[static_cast<int>(b)])
+                    {
+                        out += '~';
+                        out += t;
+                        out += '~';
+                        i += 2;
+                        continue;
+                    }
+                }
                 const std::string n = name(b, d);
                 if (!n.empty()) // a keyboard without a key for it: the PS2 symbol stays
                 {

@@ -178,6 +178,32 @@ the game allows (not helicopters, planes, boats or trains; there the button stay
 SMG slot, so with a pistol equipped and nothing in that slot, a placeholder sits there for the moment the drive-by starts
 and is put back byte for byte. Aim with Toggle set still holds in vehicles.
 
+## Mouse in the pause menu
+
+Settings (F2) > Controls > Mouse > **Mouse in the pause menu** (`controls.menu_mouse`, env `SA_MENU_MOUSE=0|1`, default On).
+The game's own pause menu only reads the pad; this layer reads the page on screen from guest RAM and presses the pad for
+the mouse:
+
+| Mouse | Does |
+|---|---|
+| Move over a row | selects it (the game's selected entry, FrontEndMenuManager +0x60, written at once) |
+| Left click on the selected row | Cross: choose |
+| Left click on a tab (Game, Brief, Map ... Display) | goes there and into the page (Triangle back to the tab bar, the D-pad to the tab, Cross) |
+| Left click on the page while the tab bar has the focus | Cross: into the page |
+| Wheel | Left / Right on the selected row: sliders (brightness, volumes), switches and choices; the stats panel |
+| Right button | Triangle: back |
+
+The Map page's zoomed map keeps its own mouse rules (below). The tab bar's tab centres are the ones measured with the
+American text: a click goes to the nearest tab of its row, so other languages' wider or narrower names still land, but
+a click near the gap between two tabs can pick the neighbour **[to check per language]**. Not covered yet: the
+screen-position adjust mode (the pad's keys as before), the gallery and the save / load lists beyond their rows. The
+page table (0x601540, 55 pages of 12 entries) and the fields are in `src/game/sa_addr.h` (`frontend`); code:
+`src/game/sa_menumouse.cpp`; control command `menumouse` (state, rows); check: `tools/menumouse_check.py` (hidden: the
+pointer is `mapmouse X Y B`). `SA_MENU_MOUSE_CORE=0` removes the whole layer.
+
+The byte the map screen layer took for "the zoomed map is up" (0x6FF9C4) is the menu's "the focus is in the page" on every
+page: the map layer now also asks for page 5, so its keys (Q / E, Ctrl, B) and clicks no longer act on the other pages.
+
 ## Map screen
 
 Pause (Esc), pick **Map** and press Enter (Cross): the zoomed map with the crosshair. The game does the work; every
@@ -301,6 +327,34 @@ keyboard|playstation|xbox|nintendo|touch` (what Auto saw last), `glyphs text <de
 - **Opening the F5 menu (trainer) with the pad**: hold one button, press another (default hold Select / View, press Start / Menu;
   Select + R3 is Capture now). Both buttons are rows on the same page (*Menu chord: hold*, *Menu chord: then press*: Select, Start,
   L3, R3, L1, R1, L2, R2); the pad tells the chord with the names of the pad in use.
+
+## Modern gamepad layout
+
+Settings (F2) > Controls > Gamepad > **Pad layout** (`controls.pad_layout`, env `SA_PAD_LAYOUT=0|1`, default *Classic (PS2)*).
+*Modern* routes the real pad's buttons to the PS2 buttons by what CJ is doing, as the keyboard layout does, so the triggers
+aim, fire and drive as in later games. Names below are an Xbox pad's (a PlayStation pad: LT = L2, RT = R2, LB = L1, RB = R1,
+A = Cross, B = Circle, X = Square, Y = Triangle).
+
+| Pad | On foot | Car, bike, boat | Helicopter, plane |
+|---|---|---|---|
+| RT | fire / punch (Circle) | accelerate (Cross) | thrust / ascend (Cross) |
+| LT | aim (R1) | brake, reverse (Square) | brake / descend (Square) |
+| RB | next weapon (R2) | handbrake (R1) | rudder right (R2) |
+| LB | previous weapon (L2) | drive-by aim (L1; the free drive-by with the right stick) | rudder left (L2) |
+| A | sprint (Cross) | handbrake (R1) | the PS2's R1 |
+| B | action, answer the phone (L1) | fire (Circle) | fire (Circle) |
+| X | jump, climb (Square) | look behind (L2 + R2) | the PS2's L1 |
+| Y | enter a vehicle (Triangle) | get out (Triangle) | get out (Triangle) |
+| LS / RS click | crouch (L3) / look behind (R3) | horn (L3) / vehicle mission (R3) | L3 / R3 |
+| D-pad, View, Menu | as the PS2 pad | as the PS2 pad (radio) | as the PS2 pad |
+
+In the pause menu the pad stays as it is, and B goes back like Y (on the map screen B stays the marker). The F2 and F5 menus
+always read the pad as it is. The game's text names the button that presses it now: with an Xbox pad "aim" says `(LT)` on
+foot, "accelerate" `(RT)` in a car; a PlayStation pad gets the game's own symbol of that button. The button remap (above)
+applies first: Modern routes the remapped places. Only the first player's real pad is routed (player 2 and the touch
+controls keep the PS2 layout). The triggers are on / off past 30 %: the PS2 game has no analog accelerator. Code:
+`src/game/sa_controls.cpp` (`applyModernPad`, the `kModern*` tables, `padSourceFor`); check: `tools/modernpad_check.py`
+(hidden: `pad2 hold`, `pad2 trig LT RT`, `pad`).
 
 ## Touch controls
 

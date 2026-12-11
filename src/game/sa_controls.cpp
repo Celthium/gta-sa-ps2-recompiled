@@ -6,6 +6,7 @@
 #include "game/sa_addr.h"
 
 #include "game/sa_mapmenu.h"
+#include "game/sa_menumouse.h" // [sa] MENUMOUSE: the mouse in the pause menu
 #include "game/sa_padchord.h" // [sa] Select + Start opens the F5 menu
 #include "game/sa_padlock.h" // [sa] ui.menu_locks_input
 #include "game/sa_mousecap.h" // [sa] MOUSESTUCK: the capture's state machine
@@ -1513,16 +1514,109 @@ namespace gtasa::controls
                 press(map[i] < 16 && realPadSource(map[i]), kPadMap[i].mask);
         }
 
+        // [sa] MODERNPAD: the modern gamepad layout (Settings > Controls > Gamepad > Pad layout, controls.pad_layout = 1,
+        // SA_PAD_LAYOUT=0|1). The game only knows the PS2 pad, whose buttons have other jobs on foot and in a vehicle, so the
+        // real pad's buttons are routed to PS2 buttons by context, as the keyboard is: on foot LT aims (R1) and RT fires
+        // (Circle), in a vehicle RT accelerates (Cross) and LT brakes / reverses (Square). Each table lists every physical
+        // position (named by the PS2 button at that place: Cross = the bottom face button, L2 = the left trigger) and the PS2
+        // button(s) it presses; `to` 0 = nothing. Only the real pad (after PADMAP) is routed; the touch controls keep their
+        // meaning. The menus (F2, F5) and the game's pause menu see the pad as it is (the pause menu: B goes back too).
+        // A table: for each place of the pad, in kPadMap's order (Cross, Circle, Square, Triangle, Select, Start, L3, R3, L1, R1,
+        // Up, Down, Left, Right, L2, R2 = A, B, X, Y, View, Menu, LS, RS, LB, RB, D-pad, LT, RT), the PS2 button(s) it presses.
+        using PadRoutes = std::array<uint16_t, 16>;
+        constexpr uint16_t P_SELECT = 0x0001u, P_L3 = 0x0002u, P_R3 = 0x0004u, P_START = 0x0008u, P_UP = 0x0010u,
+                           P_RIGHT = 0x0020u, P_DOWN = 0x0040u, P_LEFT = 0x0080u, P_L2 = 0x0100u, P_R2 = 0x0200u,
+                           P_L1 = 0x0400u, P_R1 = 0x0800u, P_TRIANGLE = 0x1000u, P_CIRCLE = 0x2000u, P_CROSS = 0x4000u,
+                           P_SQUARE = 0x8000u;
+        //                                       A          B           X                Y           View      Menu     LS    RS    LB    RB    D-pad up / down / left / right  LT          RT
+        // on foot: A sprint, B action (L1: answer the phone ...), X jump, Y enter, LB / RB previous / next weapon, LT aim, RT fire
+        constexpr PadRoutes kModernFoot = {P_CROSS, P_L1, P_SQUARE, P_TRIANGLE, P_SELECT, P_START, P_L3, P_R3, P_L2, P_R2,
+                                           P_UP, P_DOWN, P_LEFT, P_RIGHT, P_R1, P_CIRCLE};
+        // car, bike, boat: A handbrake, B fire, X look behind (L2 + R2), Y exit, LB drive-by aim (L1: the free drive-by with the
+        // right stick), RB handbrake, LT brake / reverse, RT accelerate; LS horn, RS vehicle mission
+        constexpr PadRoutes kModernVehicle = {P_R1, P_CIRCLE, P_L2 | P_R2, P_TRIANGLE, P_SELECT, P_START, P_L3, P_R3, P_L1, P_R1,
+                                              P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
+        // helicopter, plane: A / X the PS2's R1 / L1, LB / RB rudder (L2 / R2), LT brake / descend, RT thrust / ascend
+        constexpr PadRoutes kModernAir = {P_R1, P_CIRCLE, P_L1, P_TRIANGLE, P_SELECT, P_START, P_L3, P_R3, P_L2, P_R2,
+                                          P_UP, P_DOWN, P_LEFT, P_RIGHT, P_SQUARE, P_CROSS};
+        // the pause menu: as the pad is, and B goes back like Y (on the map screen B is the marker: the pad as it is there)
+        constexpr PadRoutes kModernMenu = {P_CROSS, P_TRIANGLE, P_SQUARE, P_TRIANGLE, P_SELECT, P_START, P_L3, P_R3, P_L1, P_R1,
+                                           P_UP, P_DOWN, P_LEFT, P_RIGHT, P_L2, P_R2};
+        // the places a prompt names first when two press the same PS2 button (the triggers and shoulders before A: "handbrake"
+        // is RB, not A)
+        constexpr int kPromptOrder[16] = {14, 15, 8, 9, 0, 1, 2, 3, 6, 7, 4, 5, 10, 11, 12, 13};
+
+        bool mapScreenUp() // the zoomed map: page 5 with the focus in the page (sa_addr.h frontend)
+        {
+            using namespace ::gtasa::addr::byfile::frontend;
+            return g_ram && g_ram[kInPage] != 0u && static_cast<int8_t>(g_ram[kScreen]) == kScreenMap;
+        }
+
+        const PadRoutes *modernRoutes(Context ctx)
+        {
+            switch (ctx)
+            {
+            case Context::OnFoot: return &kModernFoot;
+            case Context::Aircraft: return &kModernAir;
+            case Context::Menu: return mapScreenUp() ? nullptr : &kModernMenu;
+            default: return &kModernVehicle;
+            }
+        }
+
+        bool modernLayoutOn() { return settings::value("controls.pad_layout") == 1; } // SA_PAD_LAYOUT: the setting's env
+
+        // the real pad's buttons through PADMAP, as PS2 positions (active high)
+        uint16_t realPadBits()
+        {
+            static const bool padmapOn = sa_env::defaultOn("SA_PADMAP");
+            uint16_t bits = 0;
+            for (int i = 0; i < 16; ++i)
+            {
+                const int v = padmapOn ? settings::value(kPadMap[i].key) : 0;
+                const int src = v <= 0 ? i : v - 1; // 0 Default, 1..16 a source, 17 nothing (16)
+                if (src < 16 && realPadSource(src))
+                    bits |= kPadMap[i].mask;
+            }
+            return bits;
+        }
+
+        // the report rebuilt: the touch controls' pad as it is, the real pad through the context's routes (btns: active low)
+        void applyModernPad(uint16_t &btns, Context ctx)
+        {
+            if (!modernLayoutOn() || !(ps2control::physicalInputOn() || platform::testGamepadOn()) || !platform::gamepadConnected())
+                return;
+            const PadRoutes *routes = modernRoutes(ctx);
+            if (!routes)
+                return;
+            uint16_t on = 0;
+            const input::VirtualPad vp = input::virtualPad();
+            for (int i = 0; i < 14; ++i)
+                if (vp.on && (vp.buttons >> i & 1u) != 0)
+                    on |= kPadMap[i].mask;
+            if (vp.on && vp.axes[platform::AXIS_LEFT_TRIGGER] > 0.3f)
+                on |= kPadMap[14].mask;
+            if (vp.on && vp.axes[platform::AXIS_RIGHT_TRIGGER] > 0.3f)
+                on |= kPadMap[15].mask;
+            const uint16_t real = realPadBits();
+            for (int i = 0; i < 16; ++i)
+                if (real & kPadMap[i].mask)
+                    on |= (*routes)[i];
+            btns = static_cast<uint16_t>(~on);
+        }
+
         bool mapper(uint16_t &btns, float &lx, float &ly, float &rx, float &ry)
         {
             if (legacyKeymap())
                 return false;
             applyPadMap(btns); // [sa] PADMAP, before the chord layer and the menus read the pad
+            const Context ctx = readContext();
+            g_context.store(static_cast<int>(ctx), std::memory_order_relaxed);
+            // [sa] MODERNPAD: the modern pad layout by context; the F2 / F5 menus read the pad as it is
+            if (!gtasa::trainer::panelOpen() && !ps2control::gameInputBlocked())
+                applyModernPad(btns, ctx);
             gtasa::padchord::apply(btns); // [sa] the pad's menu chord (Select + Start), before any menu reads the pad
             gtasa::trainer::padFilter(btns, lx, ly, rx, ry); // [sa] the F5 menu takes the D-pad / Cross / Circle / Triangle / L1 / R1 / Start while it is open (all of the pad with ui.menu_locks_input)
             const bool blocked = padlock::inputLocked(ps2control::gameInputBlocked(), gtasa::trainer::locksGame()); // [sa] + the F5 menu's lock (keys, mouse look)
-            const Context ctx = readContext();
-            g_context.store(static_cast<int>(ctx), std::memory_order_relaxed);
             // physical mouse buttons only count while the mouse is captured (the click that captures is not a shot);
             // in hidden / injected-input runs the injected ones do
             const bool mouseOn = platform::mouseCaptured() || !ps2control::physicalInputOn();
@@ -1634,6 +1728,8 @@ namespace gtasa::controls
                     ly = vp.axes[platform::AXIS_LEFT_Y];
             }
             press(esc, PAD_START); // pause / back out, in every context
+            if (ctx != Context::Menu)
+                gtasa::menumouse::idle(); // [sa] MENUMOUSE: no half-played press waits for the next pause menu
             switch (ctx)
             {
             case Context::Menu:
@@ -1645,8 +1741,10 @@ namespace gtasa::controls
                 press((enter && !altHeld) || a[A_JUMP] || a[A_SPRINT], PAD_CROSS);
                 press(key(platform::KEY_BACKSPACE) || a[A_USE], PAD_TRIANGLE);
                 press(a[A_CAMERA], PAD_SELECT);
-                if (!blocked) // [sa] the map screen: zoom, marker, blip menu, mouse pointing (sa_mapmenu.h)
-                    gtasa::mapmenu::apply(g_ram, btns, lx, ly, &ps2control::keyDown);
+                if (blocked || gtasa::mapmenu::apply(g_ram, btns, lx, ly, &ps2control::keyDown)) // [sa] the map screen: zoom, marker, blip menu, mouse pointing (sa_mapmenu.h)
+                    gtasa::menumouse::idle();
+                else
+                    gtasa::menumouse::apply(g_ram, btns); // [sa] MENUMOUSE: the other pages: hover, click, wheel (sa_menumouse.h)
                 break;
             case Context::OnFoot:
                 lx = axis(lx, a[A_LEFT], a[A_RIGHT]);
@@ -1858,6 +1956,20 @@ namespace gtasa::controls
     }
 
     Context context() { return static_cast<Context>(g_context.load(std::memory_order_relaxed)); }
+    bool modernPadLayout() { return modernLayoutOn(); }
+    uint16_t padSourceFor(uint16_t ps2Mask)
+    {
+        if (!modernLayoutOn())
+            return ps2Mask;
+        const PadRoutes *routes = modernRoutes(context());
+        if (!routes)
+            return ps2Mask;
+        for (const bool exact : {true, false}) // a button of its own first (Look behind's L2 + R2 does not name L2 alone)
+            for (const int i : kPromptOrder)
+                if (exact ? (*routes)[i] == ps2Mask : ((*routes)[i] & ps2Mask) != 0)
+                    return kPadMap[i].mask;
+        return 0;
+    }
     int mouseLookState() { return g_camState.load(std::memory_order_relaxed); }
     void setTouchDragLook(bool on) { g_touchDragLook.store(on, std::memory_order_relaxed); }
     void cameraCutStats(uint64_t &updates, uint64_t &cut, uint64_t &cutMouse)
@@ -1916,6 +2028,12 @@ namespace gtasa::controls
         }
 
         // [sa] controls.pad_roles (Controller mode) lives on the Controllers page now: sa_coop.cpp
+
+        // [sa] MODERNPAD: the pad's layout by context (applyModernPad)
+        Rows{page, "Gamepad"}.choice(
+            "controls.pad_layout", "Pad layout",
+            "Modern: LT aims and RT fires on foot, RT accelerates and LT brakes in vehicles. Classic is the PS2 layout.",
+            {{"Classic (PS2)", 0}, {"Modern", 1}}, 0, "SA_PAD_LAYOUT");
 
         // [sa] PADMAP: one row per PS2 button: which button of your pad presses it (Default: the pad as it is)
         {
@@ -1983,6 +2101,7 @@ namespace gtasa::controls
         mouse.toggle("controls.vehicle_weapon_keys", "Change weapon in vehicles",
                      "Z / X and Shift + wheel switch drive-by weapons.",
                      1, "SA_VEH_WEAPON_KEYS");
+        gtasa::menumouse::registerSettings(); // [sa] MENUMOUSE: controls.menu_mouse (Mouse rows)
         mouse.toggle("controls.mouse_recapture", "Take the mouse back after menus", // [sa] MOUSESTUCK (sa_mousecap.h)
                      "Take the mouse back by itself after a menu or another window.",
                      1, "SA_MOUSE_RECAPTURE");
@@ -2022,6 +2141,7 @@ namespace gtasa::controls
         PSPadBackend::setKeyboardMapper(&mapper);
         // ctx -> ok <foot|car|bike|boat|aircraft|menu> <ped> <vehicle>
         gtasa::mapmenu::install(); // [sa] `map`, `mapmouse`
+        gtasa::menumouse::install(); // [sa] MENUMOUSE: `menumouse`
         ps2control::addCommand("ctx", [](const std::string &, ps2control::Reply reply) {
             uint32_t ped = 0, veh = 0;
             rd32(kPlayersPed, ped);

@@ -639,8 +639,28 @@ namespace gtasa::addr::byfile
         constexpr uint32_t kFnMissionLoad = 0x0018E7F0u; // the mission table's loader. guestfn: function start; named in src only
         constexpr uint32_t kFnHelper = 0x002A8820u;      // reads the language for its own tables (17 callers: menu, HUD). guestfn: function start; named in src only
     }
+    // [sa] MENUMOUSE: FrontEndMenuManager (CMenuManager) at 0x6FF940 and the page table (sa_menumouse.cpp). Found in the
+    // translated code (this = lui 0x70 / addiu -0x6C0 before Process 0x239FD0, UserInput 0x23ED40, the selection worker
+    // 0x23A050, SwitchToNewScreen 0x23B7B0, the entry drawing 0x234460) and checked live in a hidden run (tabs, enter, Down, back).
+    namespace frontend
+    {
+        constexpr uint32_t kMenuMgr = 0x006FF940u;
+        constexpr uint32_t kSelected = kMenuMgr + 0x60u;    // s32, the selected entry of the page (0 on a new page)
+        constexpr uint32_t kInPage = kMenuMgr + 0x84u;      // u8, 0: the tab bar has the focus, 1: the page (on the Map page: the zoomed map)
+        constexpr uint32_t kScreen = kMenuMgr + 0x171u;     // s8, the page on screen (5 Map, 1 Game, 4 Display, 3 Audio, 24 Controller ...)
+        constexpr uint32_t kTab = kMenuMgr + 0x178u;        // s8, the tab 1..8 (two rows of four), 0 none
+        constexpr uint32_t kAdjustMode = kMenuMgr + 0x176u; // u8, a sub-mode that blocks Up / Down (screen position adjust) [inferred]
+        constexpr uint32_t kNoTabs = kMenuMgr + 0x110u;     // u8, the start-up front end: no tab bar [inferred]
+        constexpr uint32_t kScreens = 0x00601540u;          // the page table: 55 pages of 0xE0 bytes, title[8] then 12 entries
+        constexpr uint32_t kScreenCount = 55u, kScreenSize = 0xE0u, kEntrySize = 0x12u, kEntries = 12u;
+        // an entry: +0 u8 action (0 end of list, 1 not selectable, 3 a title), +1 GXT key[8], +9 s8 type (2..9 a save slot,
+        // 37 placed by the game), +10 s8 target page, +12 s16 x, +14 s16 y (the text's top), +16 u8 alignment
+        constexpr int kScreenMap = 5;
+    }
     namespace mapmenu // was in sa_mapmenu.cpp (the map screen's state; guestfn: .data / .bss, named in src only)
     {
+        // [sa] MENUMOUSE: this byte is FrontEndMenuManager +0x84, "the focus is inside the page" on every page; it means the
+        // zoomed map only with frontend::kScreen == 5 (sa_mapmenu.cpp and sa_controls.cpp check both)
         constexpr uint32_t kMapActive = 0x006FF9C4u; // u32, 1 while the zoomed map is up
         constexpr uint32_t kMapZoom = 0x006FF9B0u;   // f32, 500 (all the map in view) .. 1100 (closest)
         constexpr uint32_t kMapOriginX = 0x006FF9B4u, kMapOriginY = 0x006FF9B8u; // f32, the view's origin in the 640 x 448 picture

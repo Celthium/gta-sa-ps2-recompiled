@@ -53,6 +53,13 @@ namespace gtasa::controls
     // controls.keymap setting = 1. The button prompts (sa_glyphs.cpp) ask too. Any thread.
     bool legacyKeymap();
 
+    // [sa] MODERNPAD: the modern gamepad layout is on (controls.pad_layout = 1). Any thread.
+    bool modernPadLayout();
+    // [sa] MODERNPAD: the place on the real pad (a PS2 button mask naming the place: 0x4000 the bottom face button, 0x0100 the
+    // left trigger ...) that presses the PS2 button `ps2Mask` in the context of the last pad poll; `ps2Mask` itself with the
+    // classic layout, 0 when no button presses it. The button prompts of the game's text ask (sa_glyphs.cpp). Any thread.
+    uint16_t padSourceFor(uint16_t ps2Mask);
+
     // [sa] TOUCHCAM: the touch controls' "Drag to look around" (touch_controls.json), handed over by the touch page's frame
     // (main thread) so the pad poll does not read the touch settings. Off: the touch controls do not hold the camera.
     void setTouchDragLook(bool on);

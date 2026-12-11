@@ -112,6 +112,15 @@ namespace gtasa::mapmenu
         bool markerSet(const uint8_t *ram) { return rdu(ram, kTargetBlip) != 0u; }
     }
 
+    bool menuPointer(float &x, float &y, int &buttons)
+    {
+        const Pointer p = pointer();
+        x = p.x;
+        y = p.y;
+        buttons = p.valid ? p.buttons : 0;
+        return p.valid;
+    }
+
     bool waypoint(const uint8_t *ram, float &x, float &y)
     {
         if (!ram)
@@ -135,7 +144,9 @@ namespace gtasa::mapmenu
         (void)ly;
         State &s = g_s;
         g_ram = ram;
-        if (g_off || !ram || !keyDown || ram[kMenuActive] == 0 || rdu(ram, kMapActive) == 0u)
+        // [sa] MENUMOUSE: kMapActive is the "focus in the page" byte of every page: the map screen is page 5 with it set
+        if (g_off || !ram || !keyDown || ram[kMenuActive] == 0 || ram[kMapActive] == 0u ||
+            static_cast<int8_t>(ram[::gtasa::addr::byfile::frontend::kScreen]) != ::gtasa::addr::byfile::frontend::kScreenMap)
         {
             s.down = s.moved = s.prevLeft = false;
             s.circlePulses = s.circleWait = s.wheelHold = 0;

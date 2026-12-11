@@ -22,6 +22,10 @@ namespace gtasa::mapmenu
     // is up (the caller then skips the keys it would map for other pages).
     bool apply(uint8_t *ram, uint16_t &btns, float &lx, float &ly, bool (*keyDown)(int));
 
+    // [sa] MENUMOUSE: the mouse in the game's 640 x 448 menu picture (the 4:3 picture inside the window, as the presenter places
+    // it), or the `mapmouse X Y B` pointer of a hidden run. buttons: 1 left, 2 right, 4 middle. False when outside the picture.
+    bool menuPointer(float &x, float &y, int &buttons);
+
     // The marker the player set on the map (a coordinate blip with the waypoint sprite): its x, y in world units.
     bool waypoint(const uint8_t *ram, float &x, float &y);
 
