@@ -43,5 +43,6 @@ namespace gtasa::hud
     // [sa] Lua HUD drawing (sa_lua_hud.cpp) follows the same layout and hide switch. Any thread.
     int layout();
     bool radarBottomLeft(); // [sa] HUDTEXT: the radar (and the stats box in its place) is at its PS2 corner. Any thread.
+    bool bottomRightFree(); // [sa] HUDTEXT: no HUD block was put in that corner. Any thread.
     bool hudShown();
 }

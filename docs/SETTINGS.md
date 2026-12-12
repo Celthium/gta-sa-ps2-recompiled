@@ -120,7 +120,12 @@ keeps the corner: the messages then stay where they were.
 
 `Centre subtitles` (Display > HUD, `display.subtitles_centre`, env `SA_HUD_SUBTITLES=0|1`, default **On**): with Screen edges in a
 picture wider than 4:3, subtitles are centred on the picture. The PS2 game centres them right of the middle to clear the radar, which
-is out of the way at the edge. Cutscene subtitles were centred already. Neither row changes anything at 4:3.
+is out of the way at the edge. Cutscene subtitles were centred already.
+
+`Area and vehicle names at the right edge` (Display > HUD, `display.names_right`, env `SA_HUD_NAMES=0|1`, default **On**): with
+Screen edges in a picture wider than 4:3, the names at the bottom right line up with the clock and the money; off, they stay in the
+middle 4:3 area. They also stay there while a HUD block sits in the bottom-right corner or the touch controls are in use. None of
+these three rows changes anything at 4:3.
 
 In the two-player mode player 2's weapon icon, ammo and health / armour bars stay under player 1's in the top-right corner (all aspect ratios and HUD modes).
 

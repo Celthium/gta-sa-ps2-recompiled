@@ -30,6 +30,7 @@ namespace settings::layout
             R("display.hud_corner_edges", "Display", "HUD"),
             R("display.help_left", "Display", "HUD"),        // [sa] HUDTEXT
             R("display.subtitles_centre", "Display", "HUD"), // [sa] HUDTEXT
+            R("display.names_right", "Display", "HUD"),      // [sa] HUDTEXT
             R("display.radar", "Display", "HUD"),
             R("display.hud_weapon", "Display", "HUD"),
             R("display.hud_bars", "Display", "HUD"),

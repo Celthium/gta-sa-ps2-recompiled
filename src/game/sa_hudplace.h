@@ -74,7 +74,7 @@ namespace gtasa::hudplace
     constexpr Rect kCluster{483.0f, 16.0f, 617.0f, 132.0f}; // the blocks' union
     // Text the HUD draws elsewhere, kept clear: the help box at the top left (at the left edge, or about the middle, Centre | Top:
     // elementOf's y <= 130 band), mission timers and counters at the right edge (Right), subtitles and the area / vehicle names (Centre |
-    // Bottom, y >= 372).
+    // Bottom, y >= 372; the names go to the right edge while no block is in the bottom right corner: sa_hudtext.h).
     constexpr Rect kHelpBox{20.0f, 12.0f, 280.0f, 130.0f};
     constexpr Rect kTimers{470.0f, 138.0f, 620.0f, 200.0f};
     constexpr Rect kSubtitles{150.0f, 372.0f, 490.0f, 440.0f};

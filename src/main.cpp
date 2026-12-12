@@ -683,6 +683,9 @@ namespace
             displayHud.toggle("display.subtitles_centre", "Centre subtitles",
                               "With Screen edges, subtitles are in the middle of the picture. The PS2 game puts them to the right of it.",
                               1, "SA_HUD_SUBTITLES", [](int v) { gtasa::hudtext::setSubtitlesCentre(v != 0); });
+            displayHud.toggle("display.names_right", "Area and vehicle names at the right edge",
+                              "With Screen edges, the names line up with the clock and the money instead of the middle area.",
+                              1, "SA_HUD_NAMES", [](int v) { gtasa::hudtext::setNamesRight(v != 0); });
             s = displayHud.spec("display.hud_reset", "Reset HUD layout",
                                 "The HUD layout back to Auto and every block to where the layout puts it.", Type::Action);
             s.button = "Reset";

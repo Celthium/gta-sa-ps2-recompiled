@@ -250,6 +250,12 @@ namespace gtasa::hud
                 anchor = GSHwAnchorLeft | GSHwAnchorTop | (kHelpPart << GSHwAnchorPartShift);
                 return text ? ElText : ElOther;
             }
+            // [sa] HUDTEXT: the vehicle's and the area's name at the right edge
+            if (text && i.ztst == 1u && i.had3d && g_sx.load(std::memory_order_relaxed) < 0.999f && hudtext::namePiece(y0, y1))
+            {
+                anchor = GSHwAnchorRight | GSHwAnchorBottom;
+                return ElText;
+            }
             const bool coop = g_coop.load(std::memory_order_relaxed);
             const bool inRadar = x0 >= 20.0f && x1 <= 192.0f && y0 >= 328.0f && y1 <= 434.0f;
             if (!text && i.ztst == 2u) // depth-tested sprites are coronas, except the radar's map tile (against its mask)
@@ -571,6 +577,10 @@ namespace gtasa::hud
     }
 
     bool radarBottomLeft() { return g_corner[hudplace::Radar].load(std::memory_order_relaxed) == hudplace::BottomLeft; }
+    bool bottomRightFree()
+    {
+        return std::none_of(std::begin(g_corner), std::end(g_corner), [](const auto &c) { return c.load(std::memory_order_relaxed) == hudplace::BottomRight; });
+    }
     int layout() { return g_layout.load(std::memory_order_relaxed); }
     bool hudShown() { return g_show.load(std::memory_order_relaxed); }
 

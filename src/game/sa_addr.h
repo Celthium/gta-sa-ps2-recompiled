@@ -562,6 +562,9 @@ namespace gtasa::addr::worldrender
         constexpr uint32_t kHelpRows = ::gtasa::addr::kGp + 0xB48u;      // float, the text's lines + 3
         // the subtitles (0x2AED80): return addresses of its PrintString calls at x 380 and, with the stats box open, x 420
         constexpr uint32_t kRaSubtitle = 0x002AEFFCu, kRaSubtitleStats = 0x002AEFC8u;
+        // the vehicle's name (0x2AD460, PrintString at 608, 344) and the area's (0x2ACDA0, 0x2A6D50 at 608, 420), right-aligned
+        constexpr uint32_t kFnFontPrintFromBottom = 0x002A6D50u; // CFont, (x, the last line's y, text). guestfn: function start
+        constexpr uint32_t kRaVehicleName = 0x002AD93Cu, kRaAreaName = 0x002AD434u;
         constexpr uint32_t kFontCentreSize = 0x007C233Cu;                // float, CFont's centred-text width (setter 0x2A8A70)
     }
     namespace skysprites // was in sa_skysprites.cpp
