@@ -28,6 +28,8 @@ namespace settings::layout
             R("display.hud_layout", "Display", "Window"),
             R("game.background", "Display", "Window"),
             R("display.hud_corner_edges", "Display", "HUD"),
+            R("display.help_left", "Display", "HUD"),        // [sa] HUDTEXT
+            R("display.subtitles_centre", "Display", "HUD"), // [sa] HUDTEXT
             R("display.radar", "Display", "HUD"),
             R("display.hud_weapon", "Display", "HUD"),
             R("display.hud_bars", "Display", "HUD"),
@@ -123,6 +125,7 @@ namespace settings::layout
             R("controls.pad_chord_open", "Controls", "Gamepad"),
             R("ui.pad_nav", "Controls", "Gamepad"),             // [sa] one pad map for every menu
             R("controls.prompts", "Controls", "Gamepad"),
+            R("controls.prompt_icons", "Controls", "Gamepad"), // [sa] PADICONS
             R("coop.start", "Controls", "Gamepad"),
             R("coop.end", "Controls", "Gamepad"),
             R("controls.pad_slot1", "Controls", "Players"), // [sa] PADASSIGN: which controller plays which player

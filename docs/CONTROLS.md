@@ -319,6 +319,12 @@ Settings (F2) > Controls > Gamepad > Button prompts, environment `SA_PROMPTS` (0
 | Touch controls | the PS2 symbols, unchanged: the on-screen buttons are drawn as those symbols (coloured face rings, L1 / R1 tabs), so a prompt names what the player sees. Our own menus call Start / Select `Pause` / `Camera` (the top row) |
 | Keyboard & mouse | the key that presses that button right now: your own bindings (this page), for what CJ is doing (on foot, in a vehicle, in a menu), e.g. `(Shift)` for Cross on foot, `(W)` in a car, `(Enter)` in the pause menu; "left analog stick" reads as your movement keys and "right analog stick" as "mouse". A button with no key in that context keeps its PS2 symbol |
 
+With `Button icons` on (same page, `controls.prompt_icons`, env `SA_PROMPT_ICONS`, the default) the Xbox and Nintendo rows are drawn
+as icons instead of names: coloured A / B / X / Y discs (grey for Nintendo), LB / RB tabs, LT / RT triggers, LS / RS sticks. The icons
+are drawn by our code and shown in place of the disc's button sprites (`MODELS/PS2BTNS.TXD`, recognised from your own disc while
+the game runs); a texture mod that replaces those sprites wins. If that file cannot be read, the names are used. With a
+modern pad layout the icon is the button that does the job. A PS2 button that no pad button presses in the layout keeps its name in parentheses.
+
 The D-pad arrows stay as they are (the arrow keys are the D-pad on the keyboard). In the pause menu, whose prompts sit
 at fixed places, Triangle is named by the short *Enter / exit vehicle* key (F) rather than Backspace. The game measures, wraps and boxes the text as rewritten, so a longer
 key name makes the help box wider or taller instead of overflowing it. Our own menus (F2 settings, F5 trainer, the report page, the layout editor)
@@ -328,7 +334,7 @@ key or button prompts at all (tap and drag wording only). The look is one shared
 in `src/ui/prompts_menus.cpp`; the Mod Bay and the trainer's CLEO tab use it too, so a pad sees Cross / A, Start and the D-pad, a phone no key names, and only a keyboard sees key names in labels and chips); `python3 tools/ui_prompts_check.py` fails when a touch screen or a pad is told about a PC
 key, and the control channel's `ui prompts [device]` prints every menu's hints for a device. `SA_GLYPHS=0` turns all of this off (PS2
 symbols everywhere, keyboard hints in our menus). Control channel: `glyphs` (state), `glyphs on|off`, `glyphs last
-keyboard|playstation|xbox|nintendo|touch` (what Auto saw last), `glyphs text <device> TEXT` (a text rewritten), `glyphs sim mouse|pad` (one frame of mouse / gamepad use, for tests: `tools/glyphs_check.py`).
+keyboard|playstation|xbox|nintendo|touch` (what Auto saw last), `glyphs text <device> TEXT` (a text rewritten with names), `glyphs icons <device> TEXT` (with icons: the sprite tokens), `glyphs sim mouse|pad` (one frame of mouse / gamepad use, for tests: `tools/glyphs_check.py`).
 
 ## Gamepad: aim in a vehicle, button remap, menu chord
 

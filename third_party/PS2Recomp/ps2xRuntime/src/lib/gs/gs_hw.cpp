@@ -140,6 +140,7 @@ namespace
     // [sa] gsHwSetTextureReplacements: the table (under g_texReplMutex), its number, the request hook, the switch, counters
     std::mutex g_texReplMutex;
     std::shared_ptr<const GSHwTexReplaceTable> g_texRepl;
+    std::shared_ptr<const GSHwTexReplaceTable> g_iconRepl; // [sa] gsHwSetIconReplacements (under g_texReplMutex)
     std::atomic<uint64_t> g_texReplGen{1};
     std::atomic<GSHwTexReplaceRequestFn> g_texReplRequest{nullptr};
     std::atomic<bool> g_texReplOn{[] {
@@ -741,6 +742,12 @@ void gsHwSetTextureReplacements(std::shared_ptr<const GSHwTexReplaceTable> table
 {
     std::lock_guard<std::mutex> lock(g_texReplMutex);
     g_texRepl = std::move(table);
+    g_texReplGen.fetch_add(1, std::memory_order_release);
+}
+void gsHwSetIconReplacements(std::shared_ptr<const GSHwTexReplaceTable> table) // [sa]
+{
+    std::lock_guard<std::mutex> lock(g_texReplMutex);
+    g_iconRepl = std::move(table);
     g_texReplGen.fetch_add(1, std::memory_order_release);
 }
 void gsHwSetTextureReplaceRequest(GSHwTexReplaceRequestFn fn) { g_texReplRequest.store(fn); } // [sa]
@@ -8706,7 +8713,7 @@ namespace
             if (m_probeOn && result && !s.texIsRt) // [sa] the probe: draws whose texture a replacement could match, and the others
                 ++m_probeBinds[m_bindKeyed ? 0 : 1];
             if (result && m_bindRepl && !s.texIsRt)
-                applyReplacement(*m_bindRepl, s);
+                applyReplacement(*m_bindRepl, s, m_bindRepl->fullKey >> 40 == kIconKeyTag);
             return result;
         }
 
@@ -8716,6 +8723,7 @@ namespace
             {
                 std::lock_guard<std::mutex> lock(g_texReplMutex);
                 m_replTable = g_texRepl;
+                m_iconTable = g_iconRepl;
             }
             m_replOn = g_texReplOn.load() && m_replTable && !m_replTable->byUpload.empty();
             m_probeOn = g_texProbe.load();
@@ -8725,7 +8733,8 @@ namespace
             m_replReady.clear();
         }
 
-        void applyReplacement(const GSHwTexReplacement &r, HwState &s) // [sa]
+        static constexpr uint64_t kIconKeyTag = 0xF2F4B7ull; // [sa] PADICONS: the top of its textures' keys (sa_padicons.cpp)
+        void applyReplacement(const GSHwTexReplacement &r, HwState &s, bool icon) // [sa]
         {
             const bool full = s.wms <= 1u && s.wmt <= 1u; // region wraps count in the original's texels: the fitted copy
             const uint64_t key = full ? r.fullKey : r.fitKey;
@@ -8770,7 +8779,7 @@ namespace
                         f.textures.push_back(std::move(tc));
                     }
                 }
-                else if (m_replRequested.insert(r.id).second)
+                else if (!icon && m_replRequested.insert(r.id).second)
                 {
                     if (GSHwTexReplaceRequestFn fn = g_texReplRequest.load())
                         fn(r.id);
@@ -8780,7 +8789,8 @@ namespace
             if (!ready)
                 return;
             s.texKey = key;
-            ++m_replHits[r.id];
+            if (!icon)
+                ++m_replHits[r.id];
         }
 
         // Texture source: a render target (GPU) or decoded CPU VRAM (cached).
@@ -8937,6 +8947,14 @@ namespace
                 if (g_texProbeSeen.size() < 200000u)
                     g_texProbeSeen.insert(contentHash);
             }
+            findModReplacement(t, paletted, contentHash);
+            if (!m_uncachedRepl && m_iconTable) // [sa] PADICONS
+                if (const auto it = m_iconTable->byUpload.find(contentHash); it != m_iconTable->byUpload.end() && !it->second.empty())
+                    m_uncachedRepl = &it->second.front();
+        }
+
+        void findModReplacement(const GSTex0Reg &t, bool paletted, uint64_t contentHash) // [sa]
+        {
             if (!m_replOn)
                 return;
             const auto it = m_replTable->byUpload.find(contentHash);
@@ -9101,7 +9119,7 @@ namespace
                     key = mix64(key, m_pageGen[p]);
             s.texKey = key;
             m_uncachedKeyed = contentHash != 0; // [sa]
-            if (contentHash && (m_replOn || m_probeOn)) // [sa] gsHwSetTextureReplacements
+            if (contentHash && (m_replOn || m_probeOn || m_iconTable)) // [sa] gsHwSetTextureReplacements
                 findReplacement(t, paletted, contentHash);
             else if (m_probeOn) // [sa] a texture no replacement can match (not made from one intact upload)
             {
@@ -9888,7 +9906,7 @@ namespace
         bool m_bindResult = false, m_bindCacheValid = false;
         uint64_t m_bindTouchedFrame = 0;
         // [sa] texture replacement (bindTexture): the table taken at its last change, the match of the bind in progress
-        std::shared_ptr<const GSHwTexReplaceTable> m_replTable;
+        std::shared_ptr<const GSHwTexReplaceTable> m_replTable, m_iconTable;
         uint64_t m_texReplGen = 0, m_replVersion = 0, m_replChangesSeen = ~0ull;
         bool m_replOn = false, m_probeOn = false;
         const GSHwTexReplacement *m_bindRepl = nullptr, *m_bindOutRepl = nullptr, *m_uncachedRepl = nullptr;

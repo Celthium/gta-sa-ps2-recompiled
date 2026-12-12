@@ -5,6 +5,7 @@
 #include "util/str.h" // splitParts
 #include "util/clock.h" // nowNs
 #include "game/sa_skysprites.h"
+#include "game/sa_hudtext.h" // [sa] HUDTEXT: the help box's draws
 #include "game/sa_hudplace.h" // [sa] MINIMAP: where a moved radar and the top-right block go
 #include "platform/touch/touch.h" // the touch controls' boxes (the moved HUD keeps clear of them)
 
@@ -109,6 +110,18 @@ namespace gtasa::hud
                                                                                            : GSHwAnchorLeft;
             const uint16_t down = c == hudplace::BottomLeft || c == hudplace::BottomRight ? GSHwAnchorBottom : GSHwAnchorTop;
             return static_cast<uint16_t>(across | down | part);
+        }
+
+        // [sa] HUDTEXT: the help box at the picture's left edge
+        constexpr uint16_t kHelpPart = 7; // gsHwSetHudPart's part for it (the blocks use 0 and 2..6)
+        bool helpAtLeft()
+        {
+            if (!hudtext::helpLeft() || g_layout.load(std::memory_order_relaxed) != 2 || g_sx.load(std::memory_order_relaxed) >= 0.999f)
+                return false;
+            for (const auto &c : g_corner)
+                if (c.load(std::memory_order_relaxed) == hudplace::TopLeft)
+                    return false;
+            return true;
         }
 
         // The sniper scope's draws (Im2D, after the 3D, 640x448 units): two black strips (0..110 and 530..640, the full height), the
@@ -221,13 +234,22 @@ namespace gtasa::hud
             // labels at x 50, bars at x 130..200, the day line to y ~435) had no element: its window, labels and bar frames were
             // squeezed to the middle while the bars' fills (inside the radar's rectangle) went to the left edge with the radar,
             // so it looked cut and stayed in the middle. Now all of it takes the radar's anchor and place. SA_HUD_STATS=0: as before
-            if (i.ztst == 1u && x0 >= 30.0f && x1 <= 218.0f && y0 >= 270.0f && y1 <= 446.0f && vitalStats())
+            // [sa] HUDTEXT: a centred subtitle can reach into the window's 4:3 rectangle: its glyphs are 24 high from y 341, the
+            // window's 18 (labels), 14 (the day) and 28 above y 300 (the title)
+            const bool subtitle = text && y0 >= 320.0f && y1 - y0 > 21.0f;
+            if (i.ztst == 1u && x0 >= 30.0f && x1 <= 218.0f && y0 >= 270.0f && y1 <= 446.0f && !subtitle && vitalStats())
             {
                 anchor = GSHwAnchorLeft | GSHwAnchorBottom | GSHwAnchorPartRadar;
                 return ElStats;
             }
             if (!text && i.ztst == 1u && aimMarker(x0, y0, x1, y1))
                 return ElCrosshair; // [sa] AIMMARK: anchor none (the renderer squeezes it about the middle; the hook placed it for that)
+            // [sa] HUDTEXT: the help box goes to the left edge, in line with the radar (not while a block was put in that corner)
+            if (i.ztst == 1u && i.had3d && helpAtLeft() && hudtext::helpPiece(text, x0, y0, x1, y1))
+            {
+                anchor = GSHwAnchorLeft | GSHwAnchorTop | (kHelpPart << GSHwAnchorPartShift);
+                return text ? ElText : ElOther;
+            }
             const bool coop = g_coop.load(std::memory_order_relaxed);
             const bool inRadar = x0 >= 20.0f && x1 <= 192.0f && y0 >= 328.0f && y1 <= 434.0f;
             if (!text && i.ztst == 2u) // depth-tested sprites are coronas, except the radar's map tile (against its mask)
@@ -438,6 +460,7 @@ namespace gtasa::hud
     {
         g_sx = across;
         g_sy = down;
+        gsHwSetHudPart(kHelpPart, 0.0f, 0.0f, across < 0.999f ? hudtext::kHelpShift * across : 0.0f, 0.0f, 1.0f); // [sa] HUDTEXT: 4:3 as the PS2
     }
     void squeeze(float &across, float &down)
     {
@@ -470,6 +493,7 @@ namespace gtasa::hud
         in.layout = g_layout.load(std::memory_order_relaxed);
         for (int b = 0; b < hudplace::kBlocks; ++b)
             in.edge[b] = g_layoutOn && g_cornerEdges.load(std::memory_order_relaxed) && setting[b] != hudplace::FromLayout;
+        in.helpLeft = hudtext::helpLeft() && g_sx.load(std::memory_order_relaxed) < 0.999f ? hudtext::kHelpShift : -1.0f; // [sa] HUDTEXT
         in.sx = g_sx.load(std::memory_order_relaxed);
         in.sy = g_sy.load(std::memory_order_relaxed);
         // the touch controls and the safe area, in the picture's 640x448 units
@@ -493,7 +517,7 @@ namespace gtasa::hud
         static hudplace::Input last;
         static bool placed = false;
         auto same = [](const hudplace::Rect &a, const hudplace::Rect &b) { return a.l == b.l && a.t == b.t && a.r == b.r && a.b == b.b; };
-        bool changed = !placed || in.layout != last.layout || in.sx != last.sx || in.sy != last.sy || !same(in.allowed, last.allowed) ||
+        bool changed = !placed || in.layout != last.layout || in.helpLeft != last.helpLeft || in.sx != last.sx || in.sy != last.sy || !same(in.allowed, last.allowed) ||
                        in.keepOut.size() != last.keepOut.size();
         for (int b = 0; !changed && b < hudplace::kBlocks; ++b)
             changed = in.corner[b] != last.corner[b] || in.edge[b] != last.edge[b];
@@ -546,6 +570,7 @@ namespace gtasa::hud
         refresh();
     }
 
+    bool radarBottomLeft() { return g_corner[hudplace::Radar].load(std::memory_order_relaxed) == hudplace::BottomLeft; }
     int layout() { return g_layout.load(std::memory_order_relaxed); }
     bool hudShown() { return g_show.load(std::memory_order_relaxed); }
 

@@ -10,6 +10,7 @@ Starts the game hidden (own control port, a copy of the data dir) and drives Aut
   - mouse use switches back to the keyboard; the next gamepad press switches to the gamepad again
   - the rewritten text follows (xbox: `(A)`), and so do the settings menu / trainer footers (padPrompts)
   - a fixed setting (`setting controls.prompts`) is not touched by any of it
+  - the button sprites show the pad's icons (Xbox, Nintendo), the game's own for PlayStation, none with controls.prompt_icons 0
 Exits non-zero on a failure.
 """
 import argparse
@@ -26,7 +27,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     gamectl.add_hidden_args(ap, 47964, keep=False)
     a = ap.parse_args()
-    g = gamectl.HiddenGame(a.exe, a.iso, a.data, a.port, prefix="glyphs_check_", unset=("SA_PROMPTS", "SA_GLYPHS"),
+    g = gamectl.HiddenGame(a.exe, a.iso, a.data, a.port, prefix="glyphs_check_", unset=("SA_PROMPTS", "SA_PROMPT_ICONS", "SA_GLYPHS"),
                            skip=("mods*", "recordings"), stop="kill", grace=1.0, quit_timeout=30.0)
     c = g.send
     check = gamectl.Checks("  ")
@@ -40,6 +41,7 @@ def main():
             sys.exit("game did not answer")
         time.sleep(3)
         c("glyphs on")
+        c("setting controls.pad_layout 0")  # the PS2 places: the names below are theirs (tools/modernpad_check.py has the others)
         c("setting controls.prompts 0")
         c("glyphs last keyboard")
         time.sleep(0.5)
@@ -77,6 +79,22 @@ def main():
         check("~x~" not in txt and "(" in txt, "keyboard text names a key: %s" % txt)
         c("setting controls.prompts 2")
         c("glyphs sim mouse")
+        time.sleep(0.5)
+        # button icons: the sprites of the disc's PS2BTNS.TXD show the pad's, so the text keeps its tokens
+        check(field("icons") == "xbox", "xbox prompts: the sprites are Xbox icons (%s)" % field("icons"))
+        txt = c("glyphs icons xbox Press ~k~ ~x~")
+        check("(" not in txt and "~k~" in txt and "~x~" in txt, "icon text keeps its tokens: %s" % txt)
+        c("setting controls.prompts 3")
+        time.sleep(0.5)
+        check(field("icons") == "nintendo", "nintendo prompts: Nintendo icons (%s)" % field("icons"))
+        c("setting controls.prompts 1")
+        time.sleep(0.5)
+        check(field("icons") == "game", "playstation prompts: the game's own sprites (%s)" % field("icons"))
+        c("setting controls.prompts 2")
+        c("setting controls.prompt_icons 0")
+        time.sleep(0.5)
+        check(field("icons") == "off", "icons off: names in the text (%s)" % field("icons"))
+        c("setting controls.prompt_icons 1")
         time.sleep(0.5)
         check(field("active") == "xbox", "Xbox setting: mouse use does not change it (%s)" % field("active"))
         c("setting controls.prompts 0")

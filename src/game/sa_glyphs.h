@@ -5,7 +5,8 @@
 // sprites from the ps2btns dictionary. When the prompts are not PlayStation's, the font's string entry points (PrintString,
 // GetNumberLines, GetTextRect, GetStringWidth, the line processor) get a copy of the string with those tokens written as
 // the active device's names ("(A)", "(LB)", "(Shift)", the player's own key bindings), so the help box, its line breaks
-// and its size are measured on the same text as is drawn. The D-pad keeps its arrows (the arrow keys are the D-pad).
+// and its size are measured on the same text as is drawn. With the pad's icons on (sa_padicons.h, the default for Xbox and
+// Nintendo prompts) the tokens stay tokens and the sprites show the icons; the names are the fallback. The D-pad keeps its arrows (the arrow keys are the D-pad).
 //
 // Device: the setting controls.prompts (Keyboard & mouse page): Auto (the last used: keyboard / mouse, the gamepad and
 // its maker from SDL, or the on-screen touch controls), PlayStation, Xbox, Nintendo, Keyboard & mouse, Touch controls.
@@ -70,5 +71,6 @@ namespace gtasa::glyphs
     // Our own menus (any thread): true when their footers should name gamepad buttons (a gamepad is the active device).
     bool padPrompts();
     // The game text rewrite on its own (tests, the `glyphs text` command): `text` with its button tokens as `d` names them.
-    std::string rewrite(const std::string &text, Device d);
+    // `icons`: the button sprites show `d`'s icons (sa_padicons.h), so tokens stay tokens, of the places that press them.
+    std::string rewrite(const std::string &text, Device d, bool icons = false);
 }

@@ -65,7 +65,8 @@
 #include "game/sa_profile.h" // [sa] performance profiles (phones and tablets)
 #include "game/sa_lsfg.h"    // [sa] Lossless Scaling frame generation (the player's own Lossless.dll)
 #include "game/sa_fntrace.h"   // [sa] SA_FNTRACE debug call counters
-#include "game/sa_hud.h"       // [sa] B2: HUD classifier (screen-edge layout, hiding)
+#include "game/sa_hud.h"
+#include "game/sa_hudtext.h"       // [sa] B2: HUD classifier (screen-edge layout, hiding)
 #include "game/sa_coop.h"      // [sa] two-player mode: Controller mode, prompts, Start co-op now
 #include "game/sa_loading.h"    // [sa] fast loading screens, load time line
 #include "game/sa_timing.h"    // [sa] SA_TIMING frame cap, `timing` command
@@ -676,6 +677,12 @@ namespace
             displayHud.toggle("display.hud_corner_edges", "Corners at the picture's edges",
                               "Corners you pick below are corners of the whole picture, not of the 4:3 area.",
                               1, "SA_HUD_CORNER_EDGES", [](int v) { gtasa::hud::setCornerEdges(v != 0); });
+            displayHud.toggle("display.help_left", "Help messages at the left edge",
+                              "With Screen edges, help messages line up with the radar instead of the middle area.",
+                              1, "SA_HUD_HELP", [](int v) { gtasa::hudtext::setHelpLeft(v != 0); });
+            displayHud.toggle("display.subtitles_centre", "Centre subtitles",
+                              "With Screen edges, subtitles are in the middle of the picture. The PS2 game puts them to the right of it.",
+                              1, "SA_HUD_SUBTITLES", [](int v) { gtasa::hudtext::setSubtitlesCentre(v != 0); });
             s = displayHud.spec("display.hud_reset", "Reset HUD layout",
                                 "The HUD layout back to Auto and every block to where the layout puts it.", Type::Action);
             s.button = "Reset";
@@ -1342,6 +1349,7 @@ int main(int argc, char *argv[])
         gtasa::foliage::install(runtime); // [sa] foliage distance / `foliage` command
         gtasa::waterblocks::install(runtime); // [sa] open sea past the game's 70 blocks (SA_WATER_BLOCKS=0: off); `water`
         gtasa::skysprites::install(runtime); // [sa] sun / moon discs in the wide view (SA_SKY_SPRITES=0: off)
+        gtasa::hudtext::install(runtime); // [sa] HUDTEXT: help box at the left edge, subtitles centred in a wide picture; `hudtext`
         gtasa::display::install(runtime); // [sa] the 3D view follows the display aspect: Hor+ / Vert+ (SA_HORPLUS=0: off)
         gtasa::lodlights::install(runtime); // [sa] distant lights / corona range (SA_LODLIGHTS=0: off); `lodlights` command
         gtasa::population::install(runtime); // [sa] SA_PED_DENSITY / SA_CAR_DENSITY / SA_SPAWN_DIST percent, SA_POPULATION=0 off; `density` command

@@ -4,6 +4,7 @@
 #include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
 #include "game/sa_controls.h"
+#include "game/sa_padicons.h" // [sa] PADICONS
 #include "platform/input_router.h" // the touch controls' share of the pad (frame)
 #include "platform/platform.h"
 #include "platform/touch/touch.h"   // the on-screen controls (Device::Touch: pressCount, touchPrimary)
@@ -284,6 +285,10 @@ namespace gtasa::glyphs
             const uint32_t ptr = GPR_U32(ctx, reg) & 0x1FFFFFFFu;
             if (ptr == 0u || ptr >= PS2_RAM_SIZE)
                 return;
+            // [sa] one of our copies, handed on from one font function to the next: its tokens already name the pad's places, and
+            // a second pass would route them again (R1 -> A -> RT in a car with the modern layout)
+            if (const uint32_t ring = g_ring & 0x1FFFFFFFu; g_ring && ptr >= ring && ptr < ring + kSlotSize * kSlots)
+                return;
             char text[kSlotSize];
             const size_t avail = std::min<size_t>(kSlotSize - 1, PS2_RAM_SIZE - ptr);
             const void *end = std::memchr(rdram + ptr, 0, avail);
@@ -294,7 +299,7 @@ namespace gtasa::glyphs
             g_seen.fetch_add(1, std::memory_order_relaxed);
             if (!hasButtonToken(text, d))
                 return;
-            const std::string out = rewrite(text, d);
+            const std::string out = rewrite(text, d, padicons::showing(d));
             if (out.size() + 1 > kSlotSize || out == text)
                 return;
             if (!g_ring && !g_ringFailed)
@@ -364,7 +369,7 @@ namespace gtasa::glyphs
         return !g_envOff && active() != Device::Keyboard;
     }
 
-    std::string rewrite(const std::string &text, Device d)
+    std::string rewrite(const std::string &text, Device d, bool icons)
     {
         // [sa] MODERNPAD: with the modern pad layout a pad's prompt names the place that presses the button now
         const bool routed = d != Device::Keyboard && d != Device::Touch && controls::modernPadLayout();
@@ -378,7 +383,7 @@ namespace gtasa::glyphs
             if (text[i] == '~' && i + 2 < text.size() && text[i + 2] == '~' && tokenButton(text[i + 1], b) &&
                 !isDpad(b) && (!routed || padPlace(b, b))) // the D-pad's arrows: right for a gamepad, and the arrow keys are the D-pad on the keyboard
             {
-                if (d == Device::PlayStation) // the game's own symbol of the place that presses it
+                if (d == Device::PlayStation || icons) // the game's sprite of the place that presses it (PADICONS: the pad's own icon)
                 {
                     if (const char t = kButtonToken[static_cast<int>(b)])
                     {
@@ -399,6 +404,13 @@ namespace gtasa::glyphs
                     i += 2;
                     continue;
                 }
+            }
+            // [sa] PADICONS: no place of the pad presses it in this layout: its sprite would show another button's icon
+            if (icons && routed && text[i] == '~' && i + 2 < text.size() && text[i + 2] == '~' && tokenButton(text[i + 1], b) && !isDpad(b))
+            {
+                out += std::string("(") + padName(b, Device::PlayStation) + ")";
+                i += 2;
+                continue;
             }
             out += text[i];
         }
@@ -421,9 +433,13 @@ namespace gtasa::glyphs
             {{"Auto", SetAuto}, {"PlayStation", SetPlayStation}, {"Xbox", SetXbox}, {"Nintendo", SetNintendo},
              {"Keyboard & mouse", SetKeyboard}, {"Touch controls", SetTouch}},
             SetAuto, "SA_PROMPTS");
+        settings::Rows{"Keyboard & mouse", "Button prompts"}.toggle( // [sa] PADICONS
+            "controls.prompt_icons", "Button icons",
+            "Xbox and Nintendo buttons as icons in the game's text. Off: their names, like (A).",
+            1, "SA_PROMPT_ICONS", [](int v) { padicons::setOn(v != 0); });
     }
 
-    void frame()
+    static void trackDevice()
     {
         const float mouse = platform::takeRealMouseActivity(); // every frame: drains what this frame's events added
         // A controller plugged in (or taken out) and a touch screen with no press yet are a device change too: the
@@ -476,6 +492,13 @@ namespace gtasa::glyphs
             g_last.store(static_cast<int>(Device::Keyboard), std::memory_order_relaxed);
     }
 
+    void frame()
+    {
+        trackDevice();
+        if (!g_envOff)
+            padicons::frame(g_on.load(std::memory_order_relaxed) ? active() : Device::PlayStation); // [sa] PADICONS
+    }
+
     void install(PS2Runtime &runtime)
     {
         // (frame() seeds the first device from the real controllers and the screen: it runs before the first text)
@@ -483,6 +506,7 @@ namespace gtasa::glyphs
             // glyphs                     state
             // glyphs on|off              the rewrite (A/B in one run)
             // glyphs last <device>       what Auto thinks was used last (hidden runs have no pad)
+            // glyphs icons <device> TEXT the same when the sprites show that device's icons (tokens of the places that press them)
             // glyphs text <device> TEXT  TEXT rewritten for a device (keyboard / playstation / xbox / nintendo)
             std::string verb, rest;
             sa_util::splitVerb(args, verb, rest);
@@ -515,17 +539,17 @@ namespace gtasa::glyphs
                     return reply("error glyphs sim mouse|pad");
                 return reply("ok");
             }
-            if (verb == "text")
+            if (verb == "text" || verb == "icons")
             {
                 const size_t sp2 = rest.find(' ');
                 Device d;
                 if (sp2 == std::string::npos || !parseDevice(rest.substr(0, sp2), d))
                     return reply("error glyphs text <device> TEXT");
-                return reply("ok " + rewrite(rest.substr(sp2 + 1), d));
+                return reply("ok " + rewrite(rest.substr(sp2 + 1), d, verb == "icons"));
             }
-            char out[256];
-            std::snprintf(out, sizeof out, "ok on=%d env_off=%d setting=%d active=%s last=%s pad=%d family=%d ctx=%s seen=%llu rewritten=%llu",
-                          g_on.load() ? 1 : 0, g_envOff ? 1 : 0, settings::value("controls.prompts"), deviceName(active()),
+            char out[288];
+            std::snprintf(out, sizeof out, "ok icons=%s on=%d env_off=%d setting=%d active=%s last=%s pad=%d family=%d ctx=%s seen=%llu rewritten=%llu",
+                          padicons::iconState(), g_on.load() ? 1 : 0, g_envOff ? 1 : 0, settings::value("controls.prompts"), deviceName(active()),
                           deviceName(static_cast<Device>(g_last.load())), platform::gamepadConnected() ? 1 : 0,
                           static_cast<int>(platform::gamepadFamily()), controls::contextName(controls::context()),
                           static_cast<unsigned long long>(g_seen.load()), static_cast<unsigned long long>(g_rewritten.load()));

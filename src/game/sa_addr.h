@@ -552,6 +552,18 @@ namespace gtasa::addr::worldrender
         // guestfn: inside fn_002EDC40
         constexpr uint32_t kRaSkyBands[5] = {0x002EE3A0u, 0x002EE64Cu, 0x002EE978u, 0x002EECCCu, 0x002EF020u};
     }
+    namespace hudtext // [sa] HUDTEXT (sa_hudtext.cpp)
+    {
+        // CHud's help box (called by the HUD draw 0x2AFFA0 at 0x2B0200). guestfn: function start
+        constexpr uint32_t kFnDrawHelpText = 0x002ADE60u;
+        constexpr uint32_t kHelpText = 0x007C2F90u;                      // the message asked for (chars, empty: none)
+        constexpr uint32_t kHelpState = ::gtasa::addr::kGp + 0xB30u;     // u32, 0: not shown
+        constexpr uint32_t kHelpStat = ::gtasa::addr::kGp + 0xB38u;      // u16, the stat of a stat-change message, 0: plain text
+        constexpr uint32_t kHelpRows = ::gtasa::addr::kGp + 0xB48u;      // float, the text's lines + 3
+        // the subtitles (0x2AED80): return addresses of its PrintString calls at x 380 and, with the stats box open, x 420
+        constexpr uint32_t kRaSubtitle = 0x002AEFFCu, kRaSubtitleStats = 0x002AEFC8u;
+        constexpr uint32_t kFontCentreSize = 0x007C233Cu;                // float, CFont's centred-text width (setter 0x2A8A70)
+    }
     namespace skysprites // was in sa_skysprites.cpp
     {
         constexpr uint32_t kFnSprite = 0x0011DA20u; // the sprite draw CClouds::Render calls for the sky discs. guestfn: function start

@@ -227,6 +227,9 @@ struct GSHwTexReplaceTable
 };
 // Takes effect at the GS stage's next texture bind; nullptr / empty = none. Any thread.
 void gsHwSetTextureReplacements(std::shared_ptr<const GSHwTexReplaceTable> table);
+// [sa] PADICONS: a second table, for the textures the first one does not replace (the button icons). Its host textures are
+// registered before it is set; neither gsHwSetTextureReplaceEnabled nor the hit counts and requests concern it. Any thread.
+void gsHwSetIconReplacements(std::shared_ptr<const GSHwTexReplaceTable> table);
 // Called (GS stage thread) once per replacement id and table the first time a draw matches it while its host texture is not
 // registered yet: the caller decodes it (elsewhere) and registers it; the draw uses the game's texture meanwhile.
 using GSHwTexReplaceRequestFn = void (*)(uint32_t id);

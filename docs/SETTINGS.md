@@ -113,6 +113,15 @@ The 3D view widens with the picture: wider than 4:3 it keeps the 4:3 view's heig
 
 `HUD` decides what the HUD, text and menus do in a picture wider than 4:3: Keep 4:3 (in the middle), Screen edges (each element goes to the screen edge or corner it is near: the radar bottom left, money and clock top right ...; menus stay centred) or Stretch. At 4:3 there is nothing to move, so the row is greyed; choose Match window (or a widescreen ratio) first. A window that is almost 4:3 shows almost no difference. `Corners at the picture's edges` (Display > HUD, default **On**): the corner you choose for the minimap or another block (`Minimap position`, `Weapon position`, `Health bars position`, `Clock position`, `Money position`, `Wanted level position`) is a corner of the whole picture (the safe area on a phone is respected), also while `HUD` is Keep 4:3 and the picture is wider (or narrower) than 4:3: a bottom right minimap sits in the real bottom right corner of a 16:9 or 21:9 window instead of in the corner of the 4:3 area in the middle. Blocks left on `From the layout` stay where the HUD mode puts them; at 4:3 nothing changes; with HUD Screen edges or Stretch the corners were at the picture's edges already. Off: a chosen corner is a corner of the 4:3 area while HUD is Keep 4:3, as before. Switch: `SA_HUD_CORNER_EDGES=0|1` for a run; the control command `hud corneredges [0|1]` sets it live.
 
+`Help messages at the left edge` (Display > HUD, `display.help_left`, env `SA_HUD_HELP=0|1`, default **On**): with Screen edges in
+a picture wider than 4:3, the help messages (the see-through black box at the top left, and the stat-change line) line up with the
+radar's left side; off, they stay in the middle 4:3 area. The radio name stays in the middle. A block you put in the top-left corner
+keeps the corner: the messages then stay where they were.
+
+`Centre subtitles` (Display > HUD, `display.subtitles_centre`, env `SA_HUD_SUBTITLES=0|1`, default **On**): with Screen edges in a
+picture wider than 4:3, subtitles are centred on the picture. The PS2 game centres them right of the middle to clear the radar, which
+is out of the way at the edge. Cutscene subtitles were centred already. Neither row changes anything at 4:3.
+
 In the two-player mode player 2's weapon icon, ammo and health / armour bars stay under player 1's in the top-right corner (all aspect ratios and HUD modes).
 
 The pause menu, loading screens and other pictures without 3D are shown at 4:3 inside the window; the game's own menu switches at once (after three frames of it), so the black box with a line of text the game draws for a frame or two while a teleport or a door loads the scene stays at the game's shape instead of snapping to 4:3 and back (`PS2X_HW_MENU_FRAMES=1`: the switch at the first menu frame, as before).
@@ -333,6 +342,9 @@ the names), 1 PlayStation (the PS2 symbols), 2 Xbox, 3 Nintendo, 4 Keyboard & mo
 doing). It changes the game's help texts, tutorials and menu prompts (docs/CONTROLS.md "Button prompts") and the button
 names in the footers of this menu and the trainer while a gamepad is the active device. `SA_GLYPHS=0`: the PS2 symbols
 whatever the setting.
+
+`Button icons` (`controls.prompt_icons`, env `SA_PROMPT_ICONS=0|1`, default **On**): with Xbox or Nintendo prompts the game's text
+shows the buttons as icons; off, as names like `(A)`.
 
 ## Reports (Controls > Tool keys, System > Advanced > Reports)
 

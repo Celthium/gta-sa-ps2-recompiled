@@ -72,8 +72,8 @@ namespace gtasa::hudplace
         {483.0f, 103.0f, 617.0f, 132.0f}, // stars
     };
     constexpr Rect kCluster{483.0f, 16.0f, 617.0f, 132.0f}; // the blocks' union
-    // Text the HUD draws elsewhere, kept clear: the help box at the top left (drawn about the middle, Centre | Top: elementOf's
-    // y <= 130 band), mission timers and counters at the right edge (Right), subtitles and the area / vehicle names (Centre |
+    // Text the HUD draws elsewhere, kept clear: the help box at the top left (at the left edge, or about the middle, Centre | Top:
+    // elementOf's y <= 130 band), mission timers and counters at the right edge (Right), subtitles and the area / vehicle names (Centre |
     // Bottom, y >= 372).
     constexpr Rect kHelpBox{20.0f, 12.0f, 280.0f, 130.0f};
     constexpr Rect kTimers{470.0f, 138.0f, 620.0f, 200.0f};
@@ -92,6 +92,7 @@ namespace gtasa::hudplace
     struct Input
     {
         int corner[kBlocks] = {BottomLeft, TopRight, TopRight, TopRight, TopRight, TopRight}; // resolved (resolveCorners())
+        float helpLeft = -1.0f; // [sa] HUDTEXT: the help box at the left edge (Screen edges), moved right by this; < 0: about the middle
         int layout = 2;          // display.hud: 0 keep 4:3, 1 stretch, 2 screen edges
         // [sa] a block whose corner was chosen by hand (not the preset's) goes to the picture's real corner even with HUD Keep 4:3
         // (display.hud_corner_edges, SA_HUD_CORNER_EDGES=0: it stays in the 4:3 frame as before)
@@ -268,7 +269,11 @@ namespace gtasa::hudplace
         // at the picture's corner, under the touch buttons if need be (they are drawn over the picture) and not pushed down by the
         // help box's reserved area (so a top-left radar stays at the top left instead of dropping to the middle).
         std::vector<Rect> keep, touch = in.keepOut, text;
-        text.push_back(squeezed(kHelpBox, 320.0f, edges ? 0.0f : 224.0f, sx, sy).grown(in.gap));
+        // [sa] HUDTEXT: at the left edge, unless a block sits in the top left corner (sa_hud.cpp helpAtLeft)
+        const bool helpLeft = edges && in.helpLeft >= 0.0f && std::none_of(in.corner, in.corner + kBlocks, [](int c) { return c == TopLeft; });
+        const Rect help{kHelpBox.l + in.helpLeft, kHelpBox.t, kHelpBox.r + in.helpLeft, kHelpBox.b};
+        text.push_back(helpLeft ? squeezed(help, 0.0f, 0.0f, sx, sy).grown(in.gap)
+                                : squeezed(kHelpBox, 320.0f, edges ? 0.0f : 224.0f, sx, sy).grown(in.gap));
         text.push_back(squeezed(kTimers, edges ? 640.0f : 320.0f, 224.0f, sx, sy).grown(in.gap));
         text.push_back(squeezed(kSubtitles, 320.0f, edges ? 448.0f : 224.0f, sx, sy).grown(in.gap));
         if (!edges && std::any_of(in.edge, in.edge + kBlocks, [](bool v) { return v; }))
