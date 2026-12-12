@@ -351,7 +351,7 @@ keyboard|playstation|xbox|nintendo|touch` (what Auto saw last), `glyphs text <de
 
 ## Modern gamepad layout
 
-Settings (F2) > Controls > Gamepad > **Pad layout** (`controls.pad_layout`, env `SA_PAD_LAYOUT=0|1|2`, default *Classic (PS2)*).
+Settings (F2) > Controls > Gamepad > **Pad layout** (`controls.pad_layout`, env `SA_PAD_LAYOUT=0|1`, default *Classic (PS2)*).
 *Modern* routes the real pad's buttons to the PS2 buttons by what CJ is doing, as the keyboard layout does, so the triggers
 aim, fire and drive as in later games. Names below are an Xbox pad's (a PlayStation pad: LT = L2, RT = R2, LB = L1, RB = R1,
 A = Cross, B = Circle, X = Square, Y = Triangle).
@@ -360,8 +360,8 @@ A = Cross, B = Circle, X = Square, Y = Triangle).
 |---|---|---|---|
 | RT | fire / punch (Circle) | accelerate (Cross) | thrust / ascend (Cross) |
 | LT | aim (R1) | brake, reverse (Square) | brake / descend (Square) |
-| RB | next weapon (R2) | look right (R2) | rudder right (R2) |
-| LB | previous weapon (L2) | look left (L2); with B the PS2's sideways drive-by | rudder left (L2) |
+| RB | next weapon (R2) | fire (Circle, as B) | rudder right (R2) |
+| LB | previous weapon (L2) | drive-by aim (L1) with the right stick | rudder left (L2) |
 | A | sprint (Cross) | handbrake (R1) | the PS2's R1 |
 | B | action, answer the phone (L1) | fire (Circle) | fire (Circle) |
 | X | jump, climb (Square) | vehicle mission (R3) | the PS2's L1 |
@@ -369,10 +369,8 @@ A = Cross, B = Circle, X = Square, Y = Triangle).
 | LS / RS click | crouch (L3) / look behind (R3) | horn (L3) / look behind (L2 + R2: the camera in front of the vehicle) | L3 / R3 |
 | D-pad, View, Menu | as the PS2 pad | as the PS2 pad (radio) | as the PS2 pad |
 
-In vehicles LB / RB look left / right as on the Xbox game (and with GInput); LB + RB together look behind too. *Modern,
-drive-by on LB* (`controls.pad_layout` 2) gives vehicles GTA V's drive-by instead: LB is the drive-by aim (L1: the free
-drive-by, aimed with the right stick) and RB fires (Circle, as B); A stays the handbrake; there is then no look left / right. Everything else is as
-*Modern*.
+In vehicles LB holds the free drive-by aim, turned with the right stick, and RB fires, as in GTA V. The PS2's look left /
+right (L2 / R2) has no button of its own there: the right stick turns the camera, and its click looks behind.
 
 In the pause menu the pad stays as it is, and B goes back like Y (on the map screen B stays the marker). The F2 and F5 menus
 always read the pad as it is. The game's text names the button that presses it now: with an Xbox pad "aim" says `(LT)` on

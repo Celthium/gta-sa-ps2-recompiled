@@ -53,7 +53,7 @@ namespace gtasa::controls
     // controls.keymap setting = 1. The button prompts (sa_glyphs.cpp) ask too. Any thread.
     bool legacyKeymap();
 
-    // [sa] MODERNPAD: a modern gamepad layout is on (controls.pad_layout 1 or 2). Any thread.
+    // [sa] MODERNPAD: the modern gamepad layout is on (controls.pad_layout 1). Any thread.
     bool modernPadLayout();
     // [sa] MODERNPAD: the place on the real pad (a PS2 button mask naming the place: 0x4000 the bottom face button, 0x0100 the
     // left trigger ...) that presses the PS2 button `ps2Mask` in the context of the last pad poll; `ps2Mask` itself with the

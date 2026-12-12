@@ -120,7 +120,7 @@ namespace settings::layout
             R("controls.mouse_recapture", "Controls", "Mouse"),
             R("controls.menu_mouse", "Controls", "Mouse"),      // [sa] MENUMOUSE: the mouse in the pause menu
             R("controls.pad_roles", "Controls", "Gamepad"),
-            R("controls.pad_layout", "Controls", "Gamepad"),     // [sa] MODERNPAD: Classic (PS2) / Modern / Modern, drive-by on LB
+            R("controls.pad_layout", "Controls", "Gamepad"),     // [sa] MODERNPAD: Classic (PS2) / Modern
             R("controls.pad_menu_chord", "Controls", "Gamepad"), // [sa] Select + Start opens the F5 menu
             R("controls.pad_chord_hold", "Controls", "Gamepad"), // [sa] PADCHORD2: the chord's two buttons
             R("controls.pad_chord_open", "Controls", "Gamepad"),
