@@ -16,6 +16,13 @@
 //  * CCamera::CalculateDerivedValues (0x21EDB0): its frustum planes (IsSphereVisible: square, at FOV / 2 from the
 //    middle) are built for a FOV widened to max(w, 1 / w) times the half width, so nothing in the wider view is culled.
 //    CDraw's FOV (0x664B80) is put back right after; the LOD distances (70 / FOV) do not change.
+//  * [sa] SKYWIDE: the sky (fn_002EDC40, five Im3D bands drawn first each frame; the colour buffer is never cleared) puts
+//    its quads' corners at 1.4 x the forward distance to each side: twice the 4:3 view's half width at 70 degrees, short of
+//    the wider view (and of the car camera's FOV at speed). Where it fell short, the screen's sides above the horizon kept
+//    the last frames' picture, which the colour filter brightened frame after frame into a saturated yellow wedge (user
+//    report: a yellow rectangle at the left / right edge while driving at noon). Each band's left / right corner pairs
+//    are pushed apart about their middle by max(w, 1) for that call (the sky's colours change only with height).
+//    SA_SKY_WIDE=0 / `skywide 0`: as before.
 // At 4:3 nothing changes (the menu's Widescreen still gives its anamorphic 16:9 view, as on the PS2).
 // SA_HORPLUS=0 / `horplus 0`: the game's view as before (stretched).
 #include "game/sa_display.h"
@@ -138,6 +145,54 @@ namespace gtasa::display
             g_markCalls.fetch_add(1, std::memory_order_relaxed);
         }
 
+        // [sa] SKYWIDE (see the top of the file)
+        PS2Runtime::RecompiledFunction g_origSkyQuad = nullptr;
+        std::atomic<bool> g_skyWide{true};
+        std::atomic<uint32_t> g_skyCalls{0};
+
+        PS2_GUEST_CC void skyQuad(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t ra = GPR_U32(ctx, 31);
+            const float k = std::max(widening(), 1.0f);
+            if (!g_skyWide.load(std::memory_order_relaxed) || k <= 1.0001f ||
+                std::find(std::begin(kRaSkyBands), std::end(kRaSkyBands), ra) == std::end(kRaSkyBands))
+                return g_origSkyQuad(rdram, ctx, runtime);
+            uint32_t p[4];
+            float v[4][3], saved[4][3];
+            for (int i = 0; i < 4; ++i)
+            {
+                p[i] = GPR_U32(ctx, 4 + i);
+                if (!sa_guest::inRam(p[i], 12u))
+                    return g_origSkyQuad(rdram, ctx, runtime);
+                for (int j = 0; j < 3; ++j)
+                    v[i][j] = saved[i][j] = rdf(rdram, p[i] + 4u * j);
+            }
+            // a left / right pair at the same height: apart along the (horizontal) right vector only
+            auto widen = [&](int a, int b) {
+                const float dx = 0.5f * (v[b][0] - v[a][0]), dy = 0.5f * (v[b][1] - v[a][1]), dz = 0.5f * (v[b][2] - v[a][2]);
+                const float len = std::sqrt(dx * dx + dy * dy);
+                if (!(len > 1e-3f) || !(len < 1e5f) || std::fabs(dz) > 0.1f * len)
+                    return false;
+                const float cx = v[a][0] + dx, cy = v[a][1] + dy;
+                v[a][0] = cx - dx * k, v[a][1] = cy - dy * k;
+                v[b][0] = cx + dx * k, v[b][1] = cy + dy * k;
+                return true;
+            };
+            if (!widen(0, 1) || !widen(2, 3))
+                return g_origSkyQuad(rdram, ctx, runtime);
+            for (int i = 0; i < 4; ++i)
+                for (int j = 0; j < 2; ++j)
+                    wrf(rdram, p[i] + 4u * j, v[i][j]);
+            g_skyCalls.fetch_add(1, std::memory_order_relaxed);
+            // the quad add copies its corners first; the caller's own vectors are put back after it (cut by a checkpoint: left
+            // widened, which only makes a later band that reuses one wider still)
+            if (!sa_hook::callGuest(g_origSkyQuad, kFnSkyQuad, ra, rdram, ctx, runtime))
+                return;
+            for (int i = 0; i < 4; ++i)
+                for (int j = 0; j < 2; ++j)
+                    wrf(rdram, p[i] + 4u * j, saved[i][j]);
+        }
+
         PS2_GUEST_CC void derivedValues(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const float w = widening();
@@ -153,6 +208,20 @@ namespace gtasa::display
         }
     }
 
+    namespace
+    {
+        // `name [0|1]`: switch a fix on / off (only once hooked) -> "ok name=V calls=N"
+        void addSwitch(const char *name, std::atomic<bool> &on, const std::atomic<uint32_t> &calls, bool hooked)
+        {
+            const std::string verb = name;
+            ps2control::addCommand(verb, [verb, &on, &calls, hooked](const std::string &args, ps2control::Reply reply) {
+                if (!args.empty() && (args[0] == '0' || args[0] == '1') && hooked)
+                    on = args[0] == '1';
+                reply("ok " + verb + "=" + std::to_string(on ? 1 : 0) + " calls=" + std::to_string(calls.load()));
+            });
+        }
+    }
+
     void viewScale(float &sx, float &sy)
     {
         sx = g_sx.load(std::memory_order_relaxed);
@@ -165,6 +234,10 @@ namespace gtasa::display
             g_on = false;
         if (sa_env::off("SA_AIM_MARKER_FIX"))
             g_markFix = false;
+        if (sa_env::off("SA_SKY_WIDE"))
+            g_skyWide = false;
+        if (!sa_hook::replace(runtime, kFnSkyQuad, &skyQuad, g_origSkyQuad, "display"))
+            g_skyWide = false;
         if (!sa_hook::replace(runtime, kFnCalcScreenCoors, &calcScreenCoors, g_origScreen, "display"))
             g_markFix = false;
         g_origAspect = runtime.lookupFunction(kFnCalcAspect);
@@ -179,11 +252,10 @@ namespace gtasa::display
         }
         std::fprintf(stderr, "[display] 3D view follows the display aspect (Hor+ / Vert+): %s\n",
                      ok ? (g_on ? "on" : "off (SA_HORPLUS=0)") : "not hooked");
-        ps2control::addCommand("aimmarker", [](const std::string &args, ps2control::Reply reply) {
-            if (!args.empty() && (args[0] == '0' || args[0] == '1') && g_origScreen)
-                g_markFix = args[0] == '1';
-            reply("ok aimmarker=" + std::to_string(g_markFix ? 1 : 0) + " calls=" + std::to_string(g_markCalls.load()));
-        });
+        std::fprintf(stderr, "[display] sky wide enough for the wide view: %s\n",
+                     g_origSkyQuad ? (g_skyWide ? "on" : "off (SA_SKY_WIDE=0)") : "not hooked");
+        addSwitch("aimmarker", g_markFix, g_markCalls, g_origScreen != nullptr);
+        addSwitch("skywide", g_skyWide, g_skyCalls, g_origSkyQuad != nullptr);
         ps2control::addCommand("horplus", [](const std::string &args, ps2control::Reply reply) {
             if (!args.empty() && (args[0] == '0' || args[0] == '1'))
                 g_on = args[0] == '1';

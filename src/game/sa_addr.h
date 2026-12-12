@@ -544,6 +544,13 @@ namespace gtasa::addr::worldrender
         // CalcScreenCoors calls (0x13F910, 0x13FDF4, 0x140EA0) are inside. guestfn: fn_0013F780
         constexpr uint32_t kWeaponEffectsRender = 0x0013F780u, kWeaponEffectsRenderEnd = 0x001410B0u;
         constexpr uint32_t kCrossHairs = 0x00688250u, kCrossHairStride = 0x2Cu; // +0 active (byte), +0x18 size (float)
+        // [sa] SKYWIDE: the sky's quad add (a0..a3 = four corner CVectors: top left, top right, bottom left, bottom right; it
+        // copies them, then appends 4 Im3D vertices + 6 indices to the buffer flushed by 0x2F5BC0). guestfn: function start
+        constexpr uint32_t kFnSkyQuad = 0x002ED890u;
+        // the sky (fn_002EDC40, called by DoRWStuffStartOfFrame's variants at 0x2468E8 / 0x246968): its five band calls (jal at
+        // 0x2EE398 / 0x2EE644 / 0x2EE970 / 0x2EECC4 / 0x2EF018, +8). Corners = camera + 30 x (forward +- 1.4 x right + up x h).
+        // guestfn: inside fn_002EDC40
+        constexpr uint32_t kRaSkyBands[5] = {0x002EE3A0u, 0x002EE64Cu, 0x002EE978u, 0x002EECCCu, 0x002EF020u};
     }
     namespace skysprites // was in sa_skysprites.cpp
     {

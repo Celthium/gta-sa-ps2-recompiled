@@ -120,10 +120,19 @@ The pause menu, loading screens and other pictures without 3D are shown at 4:3 i
 `Hide the edge line` (Display > Window, `display.edge_fix`, env `SA_EDGE_FIX=0|1`, default **On**): the renderer moves every
 draw half a PS2 pixel to match the PS2's pixel centres, so draws that start at the screen's top or left edge leave the
 first pixels there unpainted, which showed a thin line of stale colours along the top and the left edge (in the game and
-around the 4:3 pause menu). The window shows the next PS2 pixel's colour there instead; the picture is not moved or
-scaled. Each axis counts its own texels per PS2 pixel (a wide picture is wider per PS2 pixel across than down: 5.4 texels at
-3440 wide against 3.2 at 1440 high), so the left edge of a 21:9 picture is covered too. Not applied to a picture from an
+around the 4:3 pause menu). The window leaves out the first two PS2 pixels at the top and the left and the rest of the
+picture fills it (a 0.3% zoom; showing the next pixel's colour there instead, the first version, left a smooth band about
+7 pixels wide on a 3440 wide screen, lighter than the picture where the effect passes had spread the stale pixel into it).
+Each axis counts its own texels per PS2 pixel (a wide picture is wider per PS2 pixel across than down: 5.4 texels at 3440
+wide against 3.2 at 1440 high), so the left edge of a 21:9 picture is covered too. Not applied to a picture from an
 upscaler (DLSS, FSR ...) **[to check]**.
+
+The sky in a wide picture (env `SA_SKY_WIDE=0|1`, default on; command `skywide 0|1`): the game draws the sky first each
+frame as five bands of quads whose sides reach 1.4 times their distance to each side, enough for a 4:3 view; the frame is
+never cleared. In a wide view (and with the car camera's wider view at speed) the bands fell short of the screen's sides,
+which kept the earlier frames' picture above the horizon; the colour filter brightened it frame after frame into a
+saturated yellow wedge at the left or right edge (seen at noon on the beach). The bands are made wider by the picture's
+widening over 4:3; nothing changes at 4:3.
 
 In a wide picture the frame is drawn at a scale that is not a whole number across (21:9 at 2x: 640 PS2 pixels over 2293),
 and the screen effects that read the picture back (the colour grade, the speed blur, the heat haze, the glow) took for the

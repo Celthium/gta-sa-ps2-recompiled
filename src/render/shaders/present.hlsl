@@ -3,7 +3,7 @@ cbuffer Params : register(b0)
 {
     float4 rect;  // NDC: left, top, right, bottom
     float2 uvMax; // the used part of the texture
-    float2 uvMin; // [sa] EDGEFIX: the texels before it (top / left) show the texel at it; 0: none
+    float2 uvMin; // [sa] EDGEFIX: the texels before it (top / left) are cut off, the rest fills the quad; 0: none
 };
 
 struct VSOut
@@ -17,7 +17,7 @@ VSOut vs_main(uint id : SV_VertexID)
     const float2 c = float2(id & 1, id >> 1);
     VSOut o;
     o.pos = float4(lerp(rect.x, rect.z, c.x), lerp(rect.y, rect.w, c.y), 0.0, 1.0);
-    o.uv = c * uvMax;
+    o.uv = lerp(uvMin, uvMax, c);
     return o;
 }
 
@@ -26,5 +26,5 @@ SamplerState pictureSampler : register(s0);
 
 float4 ps_main(VSOut i) : SV_Target
 {
-    return picture.Sample(pictureSampler, max(i.uv, uvMin));
+    return picture.Sample(pictureSampler, i.uv);
 }

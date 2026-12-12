@@ -159,8 +159,11 @@ namespace present
             // [sa] EDGEFIX: the texels of the GS pixel 0 show the next texel, per axis: srcWidth / 640 and srcHeight / 448
             // texels per GS pixel (a wide picture is wider per GS pixel: 5.4 texels at 3440 wide against 3.2 down at 1440;
             // at 1x two texels: the band measured there is two GS pixels wide)
+            // [sa] RTEDGE2: those texels are cut off and the rest of the picture fills the quad (two GS pixels of 640 / 448: a 0.3%
+            // zoom). Showing the texel at the edge in their place (the first fix) left a smooth band ~7 px wide on a 3440 wide
+            // screen, lighter than the picture where the post effects had spread the stale GS pixel 0 into it (user report)
             const bool fix = g_edgeFix.load(std::memory_order_relaxed);
-            auto edgeFor = [fix](float texelsPerGs) { return fix ? std::max(2.0f, std::ceil(texelsPerGs - 0.01f)) + 0.5f : 0.0f; };
+            auto edgeFor = [fix](float texelsPerGs) { return fix ? std::max(2.0f, std::ceil(2.0f * texelsPerGs - 0.01f)) : 0.0f; };
             const float edgeX = edgeFor(static_cast<float>(srcWidth) / 640.0f), edgeY = edgeFor(static_cast<float>(srcHeight) / 448.0f);
             const Params params{{ndcX(x0), ndcY(y0), ndcX(x0 + w), ndcY(y0 + h)},
                                 {static_cast<float>(srcWidth) / td.width, static_cast<float>(srcHeight) / td.height},
